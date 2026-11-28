@@ -1,0 +1,9 @@
+[Unit]
+Description=ours-blanc OS: install update from %i
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/local/sbin/obos-update apply %i > /run/obos-update.log 2>&1; echo "EXIT $?" >> /run/obos-update.log'
+TimeoutStartSec=2h
+# keep the audio first: the update runs in the background at low priority
+Nice=15
+IOSchedulingClass=idle

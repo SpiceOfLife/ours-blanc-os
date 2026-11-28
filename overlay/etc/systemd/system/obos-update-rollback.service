@@ -1,0 +1,5 @@
+[Unit]
+Description=ours-blanc OS: go back to the previous version on next start
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/local/sbin/obos-update rollback > /run/obos-update.log 2>&1; echo "EXIT $?" >> /run/obos-update.log'

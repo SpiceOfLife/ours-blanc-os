@@ -38,7 +38,9 @@ fonts-inter
 iwd
 systemd-resolved
 
-# --- installer (write to internal SSD / USB) ---
+# --- installer and updates ---
+curl
+openssl
 parted
 dosfstools
 e2fsprogs

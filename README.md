@@ -68,6 +68,30 @@ ours-blanc OS goes into free space on the SSD. Windows and its files stay untouc
 
 The clock is kept in local time like Windows, so it is correct in both systems. To remove ours-blanc OS later, delete the `OBOS` and `obos-data` partitions in Disk Management, extend C:, and run `bcdedit /enum firmware` / remove the *obos* entry (or simply leave it; Windows Boot Manager still boots normally if chosen first in UEFI).
 
+## Updates (no reinstall)
+
+An installed system keeps **two copies of the OS** (`/live` and `/live-b`) next to your data partition. An update is written into the copy that is *not* running, then:
+
+1. The next start runs the new version **once, on trial**.
+2. After ~1 minute, if the kiosk and local server are healthy, the new version is **confirmed** and becomes the default.
+3. If it never gets that far (crash, hang, you switch it off), the following start **automatically returns to the previous version**.
+
+Settings, app data and downloaded scores live on `obos-data` and are never touched. The previous version stays available: boot menu → *ours-blanc OS (previous version)*, or launcher → *Software Update* → *Go back to …*.
+
+**Installing an update** — launcher → *System* → *Software Update*:
+- **Online:** turn on Wi-Fi → *Download and install*. It looks at the latest GitHub Release of this repository.
+- **Offline (USB stick):** copy `ours-blanc-os-<version>.iso`, `.iso.sha256` and `.iso.sha256.sig` from a release onto a stick, plug it in → *Install from USB stick*.
+
+Only updates **signed by this repository's CI** are accepted (ed25519; the public key is `config/update-signing.pub`, built into the image). A damaged or foreign file is rejected before anything changes. The install runs at idle priority, so you can keep playing while it downloads.
+
+**Publishing an update:** push a tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. CI builds, boot-tests, signs and publishes the release.
+
+One-time setup: add the private signing key as the Actions secret **`UPDATE_SIGNING_KEY`** (repo → Settings → Secrets and variables → Actions → New repository secret → paste the whole `update-signing.key` file). Without it, tagged releases fail on purpose rather than ship unsigned.
+
+If the repository stays **private**, give the Surface a fine-grained token with read-only *Contents* access to this repo (Software Update → *Private repository access*). If you make the repository public, no token is needed.
+
+Running from the USB stick (not installed) can't update in place — write the new ISO to the stick instead.
+
 ## Using it
 
 - **Home:** the round button bottom-left in every app, or the Windows button/key.

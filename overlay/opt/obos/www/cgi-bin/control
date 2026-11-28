@@ -82,5 +82,25 @@ EOF2
     json_headers
     log=$(tail -c 2000 /run/obos-install.log 2>/dev/null | tr -d '\r\000-\011\013-\037' | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s\\n", $0}')
     printf '{"ok":true,"log":"%s"}\n' "$log"; exit 0 ;;
+  update_check)
+    systemctl start obos-update-check.service >/dev/null 2>&1
+    json_headers; cat /run/obos-update.json 2>/dev/null || printf '{"error":"check failed"}\n'; exit 0 ;;
+  update_apply)
+    src=$(get source); case $src in online|usb) ;; *) fail "invalid source" ;; esac
+    systemctl start --no-block "obos-update-apply@$src.service" || fail "could not start the update"
+    ok ;;
+  update_rollback)
+    systemctl start obos-update-rollback.service >/dev/null 2>&1
+    ok ",\"log\":$(jstr "$(tail -n 3 /run/obos-update.log 2>/dev/null | tr '\n' ' ')")" ;;
+  update_log)
+    json_headers
+    log=$(tail -c 2000 /run/obos-update.log 2>/dev/null | tr -d '\r\000-\011\013-\037' | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s\\n", $0}')
+    printf '{"ok":true,"log":"%s"}\n' "$log"; exit 0 ;;
+  update_token)
+    t=$(get token); case $t in ""|[A-Za-z0-9_]*) ;; *) fail "invalid token" ;; esac
+    printf '%s' "$t" | grep -q '[^A-Za-z0-9_]' && fail "invalid token"
+    umask 077; mkdir -p "$CONF_DIR"
+    if [ -n "$t" ]; then printf 'TOKEN=%s\n' "$t" > "$CONF_DIR/update.conf"; else rm -f "$CONF_DIR/update.conf"; fi
+    ok ;;
   *) fail "unknown action" ;;
 esac

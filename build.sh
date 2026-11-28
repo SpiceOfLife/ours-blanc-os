@@ -102,6 +102,7 @@ chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive bash -c \
 log "Copying overlay"
 cp -a "$HERE/overlay/." "$ROOT/"
 echo "$VERSION" > "$ROOT/etc/obos-release"
+install -m 644 "$HERE/config/update-signing.pub" "$ROOT/opt/obos/update-signing.pub"
 
 log "Bundling web apps"
 python3 "$HERE/scripts/gen-apps-list.py" "$ROOT/opt/obos/www/apps.json" > "$ROOT/opt/obos/apps.list"
@@ -121,7 +122,8 @@ log "Collecting kernel and initrd"
 KVER=$(ls "$ROOT/lib/modules" | sort -V | tail -1)
 cp "$ROOT/boot/vmlinuz-$KVER" "$ISO/live/vmlinuz"
 cp "$ROOT/boot/initrd.img-$KVER" "$ISO/live/initrd.img"
-echo "ours-blanc OS $VERSION ($KVER)" > "$ISO/live/obos.id"
+echo "$VERSION" > "$ISO/live/obos.id"
+echo "ours-blanc OS" > "$ISO/obos.medium"
 
 log "Creating squashfs"
 mksquashfs "$ROOT" "$ISO/live/filesystem.squashfs" -noappend -comp zstd -Xcompression-level 19 \
@@ -133,7 +135,7 @@ EXTRA=""
 sed -e "s|@VERSION@|$VERSION|g" -e "s|@EXTRA@|$EXTRA|g" "$HERE/config/grub.cfg" > "$ISO/boot/grub/grub.cfg"
 
 log "Building hybrid UEFI/BIOS ISO"
-ISO_FILE="$OUT/ours-blanc-os-$VERSION-$DISTRO.iso"
+ISO_FILE="$OUT/ours-blanc-os-$VERSION.iso"
 grub-mkrescue -o "$ISO_FILE" "$ISO" -- -volid OBOS >/dev/null 2>&1
 ( cd "$OUT" && sha256sum "$(basename "$ISO_FILE")" > "$(basename "$ISO_FILE").sha256" )
 log "Done: $ISO_FILE ($(du -h "$ISO_FILE" | cut -f1))"

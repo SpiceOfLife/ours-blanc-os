@@ -1,0 +1,193 @@
+#!/bin/bash
+# ours-blanc OS updater — installs a new version into the spare system slot without touching
+# your settings, app data or scores. The new version is started once on the next boot and kept
+# only if it comes up healthy; otherwise GRUB goes back to the previous version automatically.
+#
+#   obos-update check            find updates (GitHub Releases + USB sticks) → /run/obos-update.json
+#   obos-update apply online     download, verify signature, install into the spare slot
+#   obos-update apply usb        same, from ours-blanc-os-<version>.iso (+ .sha256 + .sha256.sig) on a USB stick
+#   obos-update confirm          (at boot) keep a freshly started update if the system is healthy
+#   obos-update rollback         go back to the previous version on the next start
+set -uo pipefail
+
+MED=/run/live/medium
+ENV=$MED/boot/grub/grubenv
+PUB=/opt/obos/update-signing.pub
+CONF=/home/musician/.config/obos/update.conf
+STATE=/run/obos-update.json
+RESULT=/var/lib/obos/update-result
+REPO=SpiceOfLife/ours-blanc-os
+TOKEN=""
+if [ -r "$CONF" ]; then                # parsed, never executed (the file is writable by the kiosk user)
+  t=$(sed -n 's/^TOKEN=\([A-Za-z0-9_]*\)$/\1/p' "$CONF" | head -1); TOKEN=${t:-}
+  r=$(sed -n 's/^REPO=\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)$/\1/p' "$CONF" | head -1); REPO=${r:-$REPO}
+fi
+
+log() { printf '%s\n' "$*"; }
+die() { log "ERROR: $*"; exit 1; }
+jstr() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\000-\037')"; }
+cmdline() { sed -n "s/.*$1=\\([^ ]*\\).*/\\1/p" /proc/cmdline; }
+
+SLOT=$(cmdline obos.slot); SLOT=${SLOT:-live}
+OTHER=$([ "$SLOT" = live ] && echo live-b || echo live)
+CURRENT=$(cat /etc/obos-release 2>/dev/null || echo unknown)
+
+can_update() {           # prints a reason and fails when this system can't be updated in place
+  if ! mountpoint -q "$MED"; then echo "Running from RAM — restart normally to update."; return 1; fi
+  case $(findmnt -no FSTYPE "$MED") in
+    ext4|vfat) ;;
+    *) echo "Running from the USB stick. Write the new ISO to the stick, or install to the SSD to get in-place updates."; return 1 ;;
+  esac
+  [ -f "$ENV" ] || { echo "This installation predates updates. Reinstall once from a new USB stick."; return 1; }
+  return 0
+}
+envget() { grub-editenv "$ENV" list 2>/dev/null | sed -n "s/^$1=//p"; }
+
+# ---------------------------------------------------------------- sources
+api() {                  # GitHub API GET (token optional: needed only for a private repository)
+  local auth=(); [ -n "$TOKEN" ] && auth=(-H "Authorization: Bearer $TOKEN")
+  curl -fsSL --max-time 20 "${auth[@]}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/$1"
+}
+release_assets() {       # "name url" per asset of the latest release
+  api releases/latest | awk -F'"' '
+    /"url": "https:\/\/api.github.com\/repos\/.*\/releases\/assets\/[0-9]+"/ { url = $4 }
+    /"name": / && url != "" { print $4, url; url = "" }'
+}
+fetch_asset() {          # url → file (binary download through the API, works for private repos too)
+  local auth=(); [ -n "$TOKEN" ] && auth=(-H "Authorization: Bearer $TOKEN")
+  curl -fL --retry 3 --max-time 3600 "${auth[@]}" -H "Accept: application/octet-stream" -o "$2" "$1"
+}
+online_version() { release_assets | awk '$1 ~ /^ours-blanc-os-.*\.iso$/ { v=$1; sub(/^ours-blanc-os-/, "", v); sub(/\.iso$/, "", v); print v; exit }'; }
+usb_isos() {             # newest-first list of complete, signed ISOs on USB sticks
+  for f in /media/usb-*/ours-blanc-os-*.iso /media/usb-*/*/ours-blanc-os-*.iso; do
+    [ -f "$f" ] && [ -f "$f.sha256" ] && [ -f "$f.sha256.sig" ] && echo "$f"
+  done 2>/dev/null | sort -r
+}
+ver_of() { local b; b=$(basename "$1" .iso); echo "${b#ours-blanc-os-}"; }
+
+# ---------------------------------------------------------------- check
+cmd_check() {
+  local reason ok=true online="" oerr="" usb="" prev=""
+  reason=$(can_update) || ok=false
+  if [ -n "$(cat /sys/class/net/*/operstate 2>/dev/null | grep -x up)" ]; then
+    online=$(online_version) || oerr="Could not reach GitHub"
+    [ -z "$online" ] && [ -z "$oerr" ] && oerr="No release found"
+  else oerr="Wi-Fi is off"; fi
+  for f in $(usb_isos); do usb="$usb${usb:+,}{\"version\":$(jstr "$(ver_of "$f")"),\"path\":$(jstr "$f")}"; done
+  [ -f "$MED/$OTHER/obos.id" ] && prev=$(cat "$MED/$OTHER/obos.id")
+  printf '{"current":%s,"slot":%s,"canUpdate":%s,"reason":%s,"online":{"version":%s,"error":%s},"usb":[%s],"previous":%s,"pending":%s,"last":%s}\n' \
+    "$(jstr "$CURRENT")" "$(jstr "$SLOT")" "$ok" "$(jstr "${reason:-}")" "$(jstr "$online")" "$(jstr "$oerr")" "$usb" \
+    "$(jstr "$prev")" "$(jstr "$( [ -f "$ENV" ] && envget obos_next)")" "$(jstr "$(cat "$RESULT" 2>/dev/null)")" > "$STATE.tmp"
+  mv "$STATE.tmp" "$STATE"; cat "$STATE"
+}
+
+# ---------------------------------------------------------------- apply
+workdir() {               # downloads go to the big data partition, not the system partition
+  local p
+  for p in /run/live/persistence/*/; do
+    [ -f "$p/persistence.conf" ] && { echo "${p%/}/.obos-update"; return; }
+  done
+  echo "$MED/.obos-update"
+}
+cleanup() {
+  mountpoint -q /run/obos-update-iso && umount /run/obos-update-iso
+  rm -rf "$(workdir)" "$MED/$OTHER.new" "$MED/boot/grub/grub.cfg.new" 2>/dev/null
+  mount -o remount,ro "$MED" 2>/dev/null || true
+}
+cmd_apply() {
+  local src=${1:-online} reason work iso ver need avail
+  reason=$(can_update) || die "$reason"
+  [ "$(envget obos_next)" = "" ] || die "An update is already waiting. Restart to finish it first."
+  log "Preparing…"
+  mount -o remount,rw "$MED" || die "Could not open the system partition for writing."
+  trap cleanup EXIT
+  work=$(workdir); rm -rf "$work"; mkdir -p "$work" || die "No space for the download."
+
+  if [ "$src" = online ]; then
+    local list; list=$(release_assets) || die "Could not reach GitHub (check Wi-Fi)."
+    iso=$(echo "$list" | awk '$1 ~ /^ours-blanc-os-.*\.iso$/ {print $1; exit}')
+    [ -n "$iso" ] || die "The latest release has no ISO."
+    ver=$(ver_of "$iso")
+    [ "$ver" != "$CURRENT" ] || die "Already up to date ($CURRENT)."
+    for n in "$iso" "$iso.sha256" "$iso.sha256.sig"; do
+      url=$(echo "$list" | awk -v n="$n" '$1 == n {print $2}')
+      [ -n "$url" ] || die "Release asset $n is missing (the release may be unsigned)."
+      log "Downloading $n…"; fetch_asset "$url" "$work/$n" || die "Download failed: $n"
+    done
+  else
+    local f; f=$(usb_isos | head -1)
+    [ -n "$f" ] || die "No ours-blanc-os-<version>.iso with its .sha256 and .sha256.sig found on a USB stick."
+    iso=$(basename "$f"); ver=$(ver_of "$f")
+    log "Copying $iso from the USB stick…"
+    cp "$f" "$f.sha256" "$f.sha256.sig" "$work/" || die "Could not read the USB stick."
+  fi
+
+  log "Checking signature…"
+  openssl pkeyutl -verify -pubin -inkey "$PUB" -rawin -in "$work/$iso.sha256" -sigfile "$work/$iso.sha256.sig" >/dev/null 2>&1 \
+    || die "Signature check failed — this file was not built by your GitHub Actions. Nothing was changed."
+  ( cd "$work" && sha256sum -c --status "$iso.sha256" ) || die "The file is damaged (checksum mismatch). Nothing was changed."
+
+  log "Unpacking version $ver…"
+  mkdir -p /run/obos-update-iso
+  mount -o loop,ro "$work/$iso" /run/obos-update-iso || die "Could not open the ISO."
+  [ -f /run/obos-update-iso/live/filesystem.squashfs ] || die "The ISO has no system image."
+  need=$(du -sm /run/obos-update-iso/live | cut -f1)
+  local spare=0; [ -d "$MED/$OTHER" ] && spare=$(du -sm "$MED/$OTHER" | cut -f1)
+  avail=$(df -Pm "$MED" | awk 'NR==2{print $4}')
+  [ $((avail + spare)) -gt $((need + 32)) ] || die "Not enough space on the system partition ($((avail + spare)) MB usable, ${need} MB needed)."
+  rm -rf "${MED:?}/${OTHER:?}"                       # the spare slot is replaced (never the running one)
+  mkdir -p "$MED/$OTHER.new"
+  cp /run/obos-update-iso/live/vmlinuz /run/obos-update-iso/live/initrd.img \
+     /run/obos-update-iso/live/filesystem.squashfs /run/obos-update-iso/live/obos.id "$MED/$OTHER.new/" || die "Copy failed."
+  cp /run/obos-update-iso/boot/grub/grub.cfg "$MED/boot/grub/grub.cfg.new"
+  grub-script-check "$MED/boot/grub/grub.cfg.new" || die "The new boot menu is invalid. Nothing was changed."
+  umount /run/obos-update-iso
+  sync
+  mv "$MED/$OTHER.new" "$MED/$OTHER"
+  cp "$MED/boot/grub/grub.cfg" "$MED/boot/grub/grub.cfg.prev"
+  mv "$MED/boot/grub/grub.cfg.new" "$MED/boot/grub/grub.cfg"
+  grub-editenv "$ENV" set obos_next="$OTHER" obos_trial=0
+  sync
+  mkdir -p "$(dirname "$RESULT")"; echo "installed $ver" > "$RESULT"
+  log "Version $ver is installed. Restart to start it — your settings and scores stay as they are."
+}
+
+# ---------------------------------------------------------------- confirm / rollback
+healthy() {
+  systemctl is-active -q obos-kiosk || return 1
+  [ "$(systemctl show -p NRestarts --value obos-kiosk)" -lt 3 ] || return 1
+  busybox wget -q -T 5 -O /dev/null http://127.0.0.1:8080/apps.json || return 1
+}
+cmd_confirm() {
+  [ -f "$ENV" ] || exit 0
+  mkdir -p "$(dirname "$RESULT")"
+  if grep -q 'obos.rolledback=1' /proc/cmdline; then
+    echo "rolledback $(cat "$MED/$OTHER/obos.id" 2>/dev/null)" > "$RESULT"; exit 0
+  fi
+  [ "$(envget obos_next)" = "$SLOT" ] || exit 0       # nothing pending for this slot
+  for _ in $(seq 1 12); do healthy && break; sleep 10; done
+  healthy || { log "New version is not healthy; it will be rolled back on the next start."; exit 0; }
+  mount -o remount,rw "$MED" || exit 1
+  grub-editenv "$ENV" set obos_slot="$SLOT"
+  grub-editenv "$ENV" unset obos_next obos_trial
+  sync; mount -o remount,ro "$MED"
+  echo "updated $CURRENT" > "$RESULT"
+  log "Version $CURRENT confirmed."
+}
+cmd_rollback() {
+  can_update >/dev/null || die "$(can_update)"
+  [ -f "$MED/$OTHER/vmlinuz" ] || die "There is no previous version on this system."
+  mount -o remount,rw "$MED" || die "Could not open the system partition for writing."
+  grub-editenv "$ENV" set obos_next="$OTHER" obos_trial=0
+  sync; mount -o remount,ro "$MED"
+  echo "reverting $(cat "$MED/$OTHER/obos.id")" > "$RESULT"
+  log "Restart to go back to version $(cat "$MED/$OTHER/obos.id")."
+}
+
+case ${1:-} in
+  check) cmd_check ;;
+  apply) cmd_apply "${2:-online}" ;;
+  confirm) cmd_confirm ;;
+  rollback) cmd_rollback ;;
+  *) echo "usage: obos-update check|apply [online|usb]|confirm|rollback"; exit 2 ;;
+esac

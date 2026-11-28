@@ -114,6 +114,7 @@
 
   <h2>System</h2>
   <div class="group">
+    <div class="row btn" id="updateBtn"><div class="t">Software Update<small id="updateSub">Check for a new version of ours-blanc OS</small></div></div>
     <div class="row btn" id="reboot"><div class="t">Restart</div></div>
     <div class="row btn destructive" id="poweroff"><div class="t">Shut Down</div></div>
     <div class="row btn" id="firmware"><div class="t">UEFI firmware settings</div></div>
@@ -144,6 +145,23 @@
       <div class="group" style="margin-top:12px;background:var(--bg3)"><div class="row btn" id="installGo"><div class="t" id="installGoLabel"></div></div></div>
     </div>
     <pre id="installLog" style="display:none;margin:0;padding:16px;font-size:12px;white-space:pre-wrap;color:var(--label2)"></pre>
+  </div>
+</div>
+<div class="scrim" id="updateSheet" role="dialog" aria-modal="true" aria-label="Software Update">
+  <div class="sheet">
+    <div class="bar"><button class="link" data-close>Done</button><b>Software Update</b><button class="link" id="updCheck">Check</button></div>
+    <div style="padding:4px 16px 16px">
+      <p id="updHead" style="margin:4px 0 2px;font-size:22px;font-weight:600"></p>
+      <p id="updText" style="margin:0 0 14px;color:var(--label2)"></p>
+      <div class="group" id="updActions" style="background:var(--bg3)"></div>
+      <pre id="updLog" style="display:none;margin:12px 0 0;font-size:12px;white-space:pre-wrap;color:var(--label2)"></pre>
+      <p style="margin:16px 0 6px;font-size:13px;color:var(--label2)">Updates install next to the running system and are tried once on the next start. If the new version doesn't start properly, the previous one comes back automatically. Settings, app data and scores are kept. Offline: put <code>ours-blanc-os-&lt;version&gt;.iso</code> with its <code>.sha256</code> and <code>.sha256.sig</code> on a USB stick.</p>
+      <details style="font-size:13px;color:var(--label2)"><summary style="cursor:pointer">Private repository access</summary>
+        <p style="margin:8px 0">If the GitHub repository is private, paste a fine-grained token with read-only <i>Contents</i> access to it.</p>
+        <input type="password" id="updToken" placeholder="github_pat_…" autocomplete="off">
+        <div class="group" style="margin-top:8px;background:var(--bg3)"><div class="row btn" id="updTokenSave"><div class="t">Save token</div></div></div>
+      </details>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -325,6 +343,48 @@ $("#installGo").onclick = async () => {
     if (/EXIT \d+/.test(log.textContent)) { clearInterval(poll); toast(/EXIT 0/.test(log.textContent) ? "Installed — restart without the USB stick" : "Install failed"); }
   }, 1500);
 };
+
+async function updCheck() {
+  $("#updHead").textContent = "Checking…"; $("#updText").textContent = ""; $("#updActions").innerHTML = "";
+  const u = await (await fetch("/cgi-bin/control?action=update_check", { cache: "no-store" })).json().catch(() => ({}));
+  const acts = $("#updActions"); acts.innerHTML = "";
+  const action = (label, fn, cls = "") => { const r = document.createElement("div"); r.className = "row btn " + cls;
+    r.innerHTML = '<div class="t"></div>'; r.querySelector(".t").textContent = label; r.onclick = fn; acts.appendChild(r); };
+  const last = u.last || "";
+  let note = `Installed: ${u.current || "?"}` + (u.previous ? ` · previous: ${u.previous}` : "");
+  if (last.startsWith("rolledback")) note = `Version ${last.split(" ")[1] || ""} didn't start properly, so the previous version is running again. ` + note;
+  if (last.startsWith("updated")) note = `Updated to ${last.split(" ")[1]}. ` + note;
+  if (u.pending) { $("#updHead").textContent = "Restart to finish"; $("#updText").textContent = "A new version is installed and starts on the next restart.";
+    action("Restart now", () => control({ action: "reboot" })); return; }
+  if (!u.canUpdate) { $("#updHead").textContent = `ours-blanc OS ${u.current || ""}`; $("#updText").textContent = u.reason || "Updates are not available."; return; }
+  const offers = [];
+  if (u.online?.version && u.online.version !== u.current) offers.push(["online", u.online.version, "Download and install"]);
+  for (const x of u.usb || []) if (x.version !== u.current) { offers.push(["usb", x.version, "Install from USB stick"]); break; }
+  if (offers.length) {
+    $("#updHead").textContent = `Version ${offers[0][1]} is available`;
+    $("#updText").textContent = note;
+    for (const [src, ver, label] of offers) action(`${label} (${ver})`, () => updApply(src));
+  } else {
+    $("#updHead").textContent = "ours-blanc OS is up to date";
+    $("#updText").textContent = note + (u.online?.error ? ` · online: ${u.online.error}` : "");
+  }
+  if (u.previous) action(`Go back to ${u.previous}`, async () => {
+    if (!confirm(`Go back to version ${u.previous} on the next restart?`)) return;
+    const j = await control({ action: "update_rollback" }); toast(j.log || "Restart to go back"); updCheck(); });
+}
+async function updApply(src) {
+  if (!(await control({ action: "update_apply", source: src })).ok) return;
+  $("#updActions").innerHTML = ""; $("#updHead").textContent = "Installing…";
+  const log = $("#updLog"); log.style.display = "block"; log.textContent = "Starting…";
+  const poll = setInterval(async () => {
+    const j = await control({ action: "update_log" }); log.textContent = j.log || "…";
+    const m = /EXIT (\d+)/.exec(log.textContent);
+    if (m) { clearInterval(poll); if (m[1] === "0") updCheck(); else { $("#updHead").textContent = "Update failed"; $("#updText").textContent = "Nothing was changed."; } }
+  }, 1500);
+}
+$("#updateBtn").onclick = () => { $("#updLog").style.display = "none"; openSheet("#updateSheet"); updCheck(); };
+$("#updCheck").onclick = () => updCheck();
+$("#updTokenSave").onclick = async () => { if ((await control({ action: "update_token", token: $("#updToken").value.trim() }, "POST")).ok) { toast("Saved"); $("#updToken").value = ""; updCheck(); } };
 
 function tick() { const d = new Date(); $("#clock").textContent = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
 tick(); setInterval(tick, 10000);

@@ -1,0 +1,10 @@
+[Unit]
+Description=ours-blanc OS: keep a freshly installed update once it runs well
+After=obos-kiosk.service
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 45
+ExecStart=/usr/local/sbin/obos-update confirm
+Nice=15
+[Install]
+WantedBy=graphical.target

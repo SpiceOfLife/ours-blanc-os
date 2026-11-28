@@ -16,7 +16,7 @@ if [ -z "$DISK" ] || [ ! -b "$DISK" ]; then
   echo "Usage: obos-install [--dual] /dev/sdX   (disks:)"; lsblk -dno NAME,SIZE,TRAN,MODEL | sed 's/^/  \/dev\//'; exit 1
 fi
 MEDIUM=/run/live/medium
-[ -f "$MEDIUM/live/obos.id" ] || die "Run this from a booted ours-blanc OS live system."
+[ -f "$MEDIUM/obos.medium" ] || die "Run this from a booted ours-blanc OS live system."
 if findmnt -no SOURCE "$MEDIUM" | grep -q "^$DISK"; then die "$DISK is the disk you booted from."; fi
 case $DISK in *nvme*|*mmcblk*) P=p ;; *) P= ;; esac
 ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
@@ -25,10 +25,15 @@ MIN_DATA_MIB=2048
 
 parts() { lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}' | sort; }
 
-copy_live() {            # $1 = mount point of the partition that holds /live
+SLOT=$(sed -n 's/.*obos\.slot=\([a-z-]*\).*/\1/p' /proc/cmdline); SLOT=${SLOT:-live}
+copy_live() {            # $1 = mount point of the partition that holds the system
   mkdir -p "$1/live" "$1/boot/grub"
-  cp -v "$MEDIUM"/live/{vmlinuz,initrd.img,filesystem.squashfs,obos.id} "$1/live/"
+  cp -v "$MEDIUM/$SLOT"/{vmlinuz,initrd.img,filesystem.squashfs,obos.id} "$1/live/"
   cp "$MEDIUM/boot/grub/grub.cfg" "$1/boot/grub/grub.cfg"
+  echo "ours-blanc OS" > "$1/obos.medium"
+  # boot state for A/B updates (read and written by GRUB and obos-update)
+  grub-editenv "$1/boot/grub/grubenv" create
+  grub-editenv "$1/boot/grub/grubenv" set obos_slot=live
 }
 make_data() {            # $1 = data partition
   mkfs.ext4 -F -q -L obos-data "$1"

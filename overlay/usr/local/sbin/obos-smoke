@@ -25,11 +25,23 @@ sleep 20
 if ! grep -q 'obos.smoke=install' /proc/cmdline; then r failed "$(systemctl --failed --no-legend | tr '\n' ';')"; r SMOKE-DONE ok; systemctl poweroff; exit 0; fi
 r disks "$(busybox wget -q -O - "$W?action=disks")"
 if findmnt -no SOURCE /run/live/medium | grep -q '^/dev/sd'; then
-  r "booted from disk" "$(findmnt -no SOURCE /run/live/medium)"
-  r "esp entries" "$(t=$(mktemp -d); mount -o ro /dev/sda1 $t 2>/dev/null && find $t/EFI -maxdepth 2 | sed "s#$t##" | tr '\n' ' '; umount $t 2>/dev/null)"
-  r "efi boot order" "$(efibootmgr 2>/dev/null | tr '\n' ';' | head -c 400)"
-  r "home mount" "$(findmnt -no SOURCE,FSTYPE,OPTIONS /home | head -c 200)"
-  r "persistence.conf" "$(cat /run/live/persistence/*/persistence.conf 2>/dev/null | tr '\n' ';')"
+  ENVF=/run/live/medium/boot/grub/grubenv
+  r "booted from disk" "$(findmnt -no SOURCE,FSTYPE /run/live/medium)"
+  r "version / slot" "$(cat /etc/obos-release) / $(sed -n 's/.*obos\.slot=\([a-z-]*\).*/\1/p' /proc/cmdline)"
+  r "grubenv" "$(grub-editenv $ENVF list 2>&1 | tr '\n' ' ')"
+  r "home mount" "$(findmnt -no SOURCE,FSTYPE /home | head -c 120)"
+  if grep -q 'obos.slot=live ' /proc/cmdline && [ "$(cat /etc/obos-release)" = smoke ] && ls /media/usb-*/ours-blanc-os-*.iso >/dev/null 2>&1; then
+    r "update check" "$(/usr/local/sbin/obos-update check)"
+    /usr/local/sbin/obos-update apply usb > /tmp/upd.log 2>&1; r "update apply exit" "$?"
+    while read -r l; do r update-log "$l"; done < /tmp/upd.log
+    r "grubenv after" "$(grub-editenv $ENVF list | tr '\n' ' ')"
+    r "slots" "$(ls /run/live/medium; cat /run/live/medium/live-b/obos.id 2>&1)"
+    r SMOKE-DONE reboot; systemctl reboot; exit 0
+  fi
+  for _ in $(seq 1 30); do systemctl is-active -q obos-update-confirm || break; sleep 10; done
+  r "confirm result" "$(systemctl show -p Result --value obos-update-confirm) $(cat /var/lib/obos/update-result 2>/dev/null)"
+  r "grubenv final" "$(grub-editenv $ENVF list | tr '\n' ' ')"
+  r "update check" "$(/usr/local/sbin/obos-update check)"
   r failed "$(systemctl --failed --no-legend | tr '\n' ';')"
   r SMOKE-DONE ok; systemctl poweroff; exit 0
 fi

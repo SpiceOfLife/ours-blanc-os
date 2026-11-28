@@ -1,0 +1,6 @@
+[Unit]
+Description=ours-blanc OS: look for updates
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/obos-update check
+TimeoutStartSec=60

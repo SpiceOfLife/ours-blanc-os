@@ -65,10 +65,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: ours-blanc-os-iso
           path: out
+      - name: Sign the update
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::error::Secret UPDATE_SIGNING_KEY is missing — devices only install signed updates (see README → Updates)."; exit 1
+          fi
+          umask 077; printf '%s\n' "$UPDATE_SIGNING_KEY" > key.pem
+          for f in out/*.iso.sha256; do
+            openssl pkeyutl -sign -inkey key.pem -rawin -in "$f" -out "$f.sig"
+            openssl pkeyutl -verify -pubin -inkey config/update-signing.pub -rawin -in "$f" -sigfile "$f.sig"
+          done
+          rm -f key.pem
+          ls -l out
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
