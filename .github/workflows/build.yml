@@ -23,6 +23,7 @@ jobs:
             grub-pc-bin grub-efi-amd64-bin mtools python3 ca-certificates
 
       - name: Build ISO (Debian 13 + PREEMPT_RT)
+        shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           [ "$GITHUB_REF_TYPE" = tag ] || VERSION="$(date +%Y.%m.%d)-${GITHUB_SHA::7}"
