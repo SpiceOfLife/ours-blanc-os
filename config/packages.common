@@ -44,4 +44,5 @@ dosfstools
 e2fsprogs
 grub-efi-amd64-bin
 grub2-common
+efibootmgr
 grub-common

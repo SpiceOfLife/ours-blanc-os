@@ -1,38 +1,100 @@
 #!/bin/bash
-# Install ours-blanc OS from the running live system to a disk (internal SSD or another USB stick).
-#   sudo obos-install /dev/sda
-# Everything on the target disk is erased.
+# Install ours-blanc OS from the running live system.
+#
+#   sudo obos-install --dual /dev/sda    alongside Windows: uses only the free (unallocated) space,
+#                                        adds a boot entry to the existing EFI partition
+#   sudo obos-install /dev/sdb           whole disk (ERASES everything) — internal SSD or USB stick
+#   add --yes to skip the confirmation prompt (used by the launcher, which asks twice itself)
 set -euo pipefail
-YES=0
-[ "${1:-}" = --yes ] && { YES=1; shift; }
+YES=0; DUAL=0
+while [ $# -gt 0 ]; do
+  case $1 in --yes) YES=1 ;; --dual) DUAL=1 ;; *) break ;; esac; shift
+done
 DISK=${1:-}
+die() { echo "ERROR: $*" >&2; exit 1; }
 if [ -z "$DISK" ] || [ ! -b "$DISK" ]; then
-  echo "Usage: obos-install /dev/sdX   (disks:)"; lsblk -dno NAME,SIZE,TRAN,MODEL | sed 's/^/  \/dev\//'; exit 1
+  echo "Usage: obos-install [--dual] /dev/sdX   (disks:)"; lsblk -dno NAME,SIZE,TRAN,MODEL | sed 's/^/  \/dev\//'; exit 1
 fi
 MEDIUM=/run/live/medium
-[ -f "$MEDIUM/live/obos.id" ] || { echo "Run this from a booted ours-blanc OS live system."; exit 1; }
-if findmnt -no SOURCE "$MEDIUM" | grep -q "^$DISK"; then echo "$DISK is the disk you booted from."; exit 1; fi
-
-echo "This will ERASE ALL DATA on $DISK:"; lsblk "$DISK"
-if [ "$YES" != 1 ]; then read -r -p 'Type ERASE to continue: ' ok; [ "$ok" = ERASE ] || exit 1; fi
-
+[ -f "$MEDIUM/live/obos.id" ] || die "Run this from a booted ours-blanc OS live system."
+if findmnt -no SOURCE "$MEDIUM" | grep -q "^$DISK"; then die "$DISK is the disk you booted from."; fi
 case $DISK in *nvme*|*mmcblk*) P=p ;; *) P= ;; esac
-wipefs -a "$DISK"
-parted -s "$DISK" mklabel gpt \
-  mkpart OBOS-EFI fat32 1MiB 3GiB set 1 esp on \
-  mkpart obos-data ext4 3GiB 100%
-udevadm settle
-mkfs.vfat -F 32 -n OBOS-EFI "${DISK}${P}1"
-mkfs.ext4 -F -q -L obos-data "${DISK}${P}2"
+ESP_GUID=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+BOOT_MIB=4096            # live system partition (squashfs + kernel), leaves room for updates
+MIN_DATA_MIB=2048
 
-T=$(mktemp -d); mount "${DISK}${P}1" "$T"
-mkdir -p "$T/live" "$T/boot/grub"
-cp -v "$MEDIUM"/live/{vmlinuz,initrd.img,filesystem.squashfs,obos.id} "$T/live/"
-cp "$MEDIUM/boot/grub/grub.cfg" "$T/boot/grub/grub.cfg"
-grub-install --target=x86_64-efi --efi-directory="$T" --boot-directory="$T/boot" --removable --no-nvram
-umount "$T"
+parts() { lsblk -lnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}' | sort; }
 
-mount "${DISK}${P}2" "$T"
-printf '/home union\n/var/lib/iwd union\n' > "$T/persistence.conf"
-umount "$T"; rmdir "$T"
-echo "Done. Remove the USB stick and reboot. Your settings and app data are kept on the 'obos-data' partition."
+copy_live() {            # $1 = mount point of the partition that holds /live
+  mkdir -p "$1/live" "$1/boot/grub"
+  cp -v "$MEDIUM"/live/{vmlinuz,initrd.img,filesystem.squashfs,obos.id} "$1/live/"
+  cp "$MEDIUM/boot/grub/grub.cfg" "$1/boot/grub/grub.cfg"
+}
+make_data() {            # $1 = data partition
+  mkfs.ext4 -F -q -L obos-data "$1"
+  local t; t=$(mktemp -d); mount "$1" "$t"
+  printf '/home union\n/var/lib/iwd union\n' > "$t/persistence.conf"
+  umount "$t"; rmdir "$t"
+}
+
+if [ "$DUAL" = 1 ]; then
+  # ---------------------------------------------------------------- alongside Windows
+  ESP=$(lsblk -lnpo NAME,PARTTYPE "$DISK" | awk -v g="$ESP_GUID" 'tolower($2)==g {print $1; exit}')
+  [ -n "$ESP" ] || die "No EFI system partition on $DISK. Is Windows installed in UEFI mode?"
+  if lsblk -lno LABEL "$DISK" | grep -qx 'OBOS\|obos-data'; then
+    die "ours-blanc OS partitions already exist on $DISK. Delete them in Windows Disk Management first, or update instead."
+  fi
+  read -r START END < <(/opt/obos/bin/obos-diskfree "$DISK")
+  FREE=$((END - START))
+  NEED=$((BOOT_MIB + MIN_DATA_MIB))
+  [ "$FREE" -ge "$NEED" ] || die "Only $((FREE/1024)) GiB unallocated on $DISK; need at least $((NEED/1024)) GiB.
+In Windows: Disk Management → right-click C: → Shrink Volume (e.g. 20 GB), then run this again."
+
+  echo "Installing alongside Windows on $DISK"
+  echo "  free space used : $((FREE/1024)) GiB  (${START}–${END} MiB)"
+  echo "  EFI partition   : $ESP (shared with Windows — only a new folder EFI/obos is added)"
+  lsblk -o NAME,SIZE,FSTYPE,LABEL "$DISK"
+  if [ "$YES" != 1 ]; then read -r -p 'Type INSTALL to continue: ' ok; [ "$ok" = INSTALL ] || exit 1; fi
+
+  before=$(parts)
+  parted -s -a optimal "$DISK" \
+    mkpart OBOS ext4 "${START}MiB" "$((START + BOOT_MIB))MiB" \
+    mkpart obos-data ext4 "$((START + BOOT_MIB))MiB" "${END}MiB"
+  partprobe "$DISK" 2>/dev/null || true; udevadm settle
+  mapfile -t new < <(comm -13 <(echo "$before") <(parts))
+  [ "${#new[@]}" = 2 ] || die "Could not identify the new partitions (${new[*]:-none})."
+  # order by start sector: first = OBOS, second = obos-data
+  mapfile -t new < <(for p in "${new[@]}"; do echo "$(cat /sys/class/block/"${p#/dev/}"/start) $p"; done | sort -n | awk '{print $2}')
+  BOOTP=${new[0]}; DATAP=${new[1]}
+
+  mkfs.ext4 -F -q -L OBOS "$BOOTP"
+  make_data "$DATAP"
+
+  T=$(mktemp -d); E=$(mktemp -d)
+  mount "$BOOTP" "$T"; copy_live "$T"
+  mount "$ESP" "$E"
+  AVAIL=$(df -Pm "$E" | awk 'NR==2{print $4}')
+  [ "$AVAIL" -ge 8 ] || die "EFI partition has only ${AVAIL} MB free."
+  mountpoint -q /sys/firmware/efi/efivars || mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+  # GRUB binary goes to EFI/obos on the shared ESP; its modules and menu stay on our own partition.
+  grub-install --target=x86_64-efi --efi-directory="$E" --boot-directory="$T/boot" --bootloader-id=obos --recheck
+  umount "$E" "$T"; rmdir "$E" "$T"
+  echo
+  echo "Done. On restart you get a menu: ours-blanc OS (default) or Windows Boot Manager."
+  echo "To boot straight into Windows, choose it in the menu — or hold Volume Down while powering on."
+else
+  # ---------------------------------------------------------------- whole disk
+  echo "This will ERASE ALL DATA on $DISK:"; lsblk "$DISK"
+  if [ "$YES" != 1 ]; then read -r -p 'Type ERASE to continue: ' ok; [ "$ok" = ERASE ] || exit 1; fi
+  wipefs -a "$DISK"
+  parted -s "$DISK" mklabel gpt \
+    mkpart OBOS-EFI fat32 1MiB 3GiB set 1 esp on \
+    mkpart obos-data ext4 3GiB 100%
+  partprobe "$DISK" 2>/dev/null || true; udevadm settle
+  mkfs.vfat -F 32 -n OBOS-EFI "${DISK}${P}1"
+  make_data "${DISK}${P}2"
+  T=$(mktemp -d); mount "${DISK}${P}1" "$T"; copy_live "$T"
+  grub-install --target=x86_64-efi --efi-directory="$T" --boot-directory="$T/boot" --removable --no-nvram
+  umount "$T"; rmdir "$T"
+  echo "Done. Remove the USB stick and reboot. Your settings and app data are kept on the 'obos-data' partition."
+fi

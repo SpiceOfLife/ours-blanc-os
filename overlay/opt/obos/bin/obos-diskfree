@@ -1,0 +1,17 @@
+#!/bin/sh
+# Largest unallocated region on a disk, 1 MiB aligned, from sysfs (works without root).
+#   obos-diskfree sda   ->  "<startMiB> <endMiB>"   (free = end - start)
+d=${1#/dev/}
+[ -r "/sys/block/$d/size" ] || { echo "0 0"; exit 1; }
+total=$(cat "/sys/block/$d/size")                     # in 512-byte sectors
+for p in /sys/block/"$d"/"$d"*; do
+  [ -r "$p/start" ] && echo "$(cat "$p/start") $(cat "$p/size")"
+done | sort -n | awk -v total="$total" '
+  BEGIN { prev = 2048; best = 0; bs = 2048 }            # first usable 1 MiB boundary
+  { if ($1 - prev > best) { best = $1 - prev; bs = prev }
+    e = $1 + $2; if (e > prev) prev = e }
+  END { last = total - 34                               # GPT backup header at the end
+        if (last - prev > best) { best = last - prev; bs = prev }
+        s = int((bs + 2047) / 2048); e = int((bs + best) / 2048)
+        if (e < s) e = s
+        printf "%d %d\n", s, e }'

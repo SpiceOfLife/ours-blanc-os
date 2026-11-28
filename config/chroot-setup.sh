@@ -7,6 +7,8 @@ printf '127.0.0.1 localhost\n127.0.1.1 obos\n' > /etc/hosts
 ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
 echo Asia/Tokyo > /etc/timezone
 echo 'LANG=C.UTF-8' > /etc/default/locale
+# Windows keeps the hardware clock in local time; do the same so the clock is right after switching OS.
+printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 
 # --- the one and only user ---
 id musician >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash musician
@@ -25,7 +27,8 @@ chmod 0755 /opt/obos/bin/* /opt/obos/www/cgi-bin/* /usr/local/sbin/* 2>/dev/null
 
 # --- services ---
 systemctl enable obos-kiosk.service obos-tune.service
-[ "${SMOKE:-0}" = 1 ] && { systemctl enable obos-smoke.service; systemctl mask serial-getty@ttyS0.service; }
+systemctl enable obos-smoke.service   # inert unless booted with obos.smoke
+[ "${SMOKE:-0}" = 1 ] && systemctl mask serial-getty@ttyS0.service
 systemctl enable iwd.service systemd-resolved.service 2>/dev/null || true
 systemctl enable rtirq.service 2>/dev/null || true
 systemctl set-default graphical.target

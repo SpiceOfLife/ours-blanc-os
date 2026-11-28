@@ -59,7 +59,10 @@ case $action in
       n=$(f NAME); n=${n#/dev/}
       case $n in sd[a-z]|nvme[0-9]n[0-9]|mmcblk[0-9]) ;; *) continue ;; esac
       [ "$n" = "$boot" ] && continue
-      list="$list${list:+,}{\"name\":$(jstr "$n"),\"size\":$(jstr "$(f SIZE)"),\"bus\":$(jstr "$(f TRAN)"),\"model\":$(jstr "$(f MODEL)")}"
+      free=$(/opt/obos/bin/obos-diskfree "$n" | awk '{print $2-$1}')
+      win=false; lsblk -lno FSTYPE "/dev/$n" 2>/dev/null | grep -qx ntfs && win=true
+      obos=false; lsblk -lno LABEL "/dev/$n" 2>/dev/null | grep -qx 'OBOS\|obos-data' && obos=true
+      list="$list${list:+,}{\"name\":$(jstr "$n"),\"size\":$(jstr "$(f SIZE)"),\"bus\":$(jstr "$(f TRAN)"),\"model\":$(jstr "$(f MODEL)"),\"freeMiB\":${free:-0},\"windows\":$win,\"installed\":$obos}"
     done <<EOF2
 $(lsblk -dnpPo NAME,SIZE,TRAN,MODEL 2>/dev/null)
 EOF2
@@ -67,8 +70,13 @@ EOF2
   install)
     d=$(get disk)
     case $d in sd[a-z]|nvme[0-9]n[0-9]|mmcblk[0-9]) ;; *) fail "invalid disk" ;; esac
-    [ "$(get confirm)" = ERASE ] || fail "not confirmed"
-    systemctl start --no-block "obos-install@$d.service" || fail "could not start installer"
+    case $(get mode) in
+      dual)  [ "$(get confirm)" = INSTALL ] || fail "not confirmed"
+             systemctl start --no-block "obos-install-dual@$d.service" || fail "could not start installer" ;;
+      erase) [ "$(get confirm)" = ERASE ] || fail "not confirmed"
+             systemctl start --no-block "obos-install@$d.service" || fail "could not start installer" ;;
+      *) fail "invalid mode" ;;
+    esac
     ok ;;
   installlog)
     json_headers

@@ -18,18 +18,29 @@ r "control:bad" "$(busybox wget -q -O - 'http://127.0.0.1:8080/cgi-bin/control?a
 r "pw force-quantum" "$(su -s /bin/sh musician -c 'XDG_RUNTIME_DIR=/run/user/1000 pw-metadata -n settings 0 clock.force-quantum' 2>&1 | tail -1)"
 r "audio.conf" "$(tr '\n' ' ' < /home/musician/.config/obos/audio.conf 2>&1)"
 W='http://127.0.0.1:8080/cgi-bin/control'
+r cage "$(pgrep -a cage | head -1 | cut -c1-80)"
+r chromium "$(pgrep -c chromium) processes"
+r READY ok            # host takes a screenshot now
+sleep 20
+if ! grep -q 'obos.smoke=install' /proc/cmdline; then r failed "$(systemctl --failed --no-legend | tr '\n' ';')"; r SMOKE-DONE ok; systemctl poweroff; exit 0; fi
 r disks "$(busybox wget -q -O - "$W?action=disks")"
 if findmnt -no SOURCE /run/live/medium | grep -q '^/dev/sd'; then
   r "booted from disk" "$(findmnt -no SOURCE /run/live/medium)"
+  r "esp entries" "$(t=$(mktemp -d); mount -o ro /dev/sda1 $t 2>/dev/null && find $t/EFI -maxdepth 2 | sed "s#$t##" | tr '\n' ' '; umount $t 2>/dev/null)"
+  r "efi boot order" "$(efibootmgr 2>/dev/null | tr '\n' ';' | head -c 400)"
   r "home mount" "$(findmnt -no SOURCE,FSTYPE,OPTIONS /home | head -c 200)"
   r "persistence.conf" "$(cat /run/live/persistence/*/persistence.conf 2>/dev/null | tr '\n' ';')"
   r failed "$(systemctl --failed --no-legend | tr '\n' ';')"
   r SMOKE-DONE ok; systemctl poweroff; exit 0
 fi
-r install "$(busybox wget -q -O - "$W?action=install&disk=sda&confirm=ERASE")"
+if lsblk -lno FSTYPE /dev/sda | grep -qx ntfs; then
+  r install "$(busybox wget -q -O - --post-data 'action=install&disk=sda&mode=dual&confirm=INSTALL' "$W")"
+else
+  r install "$(busybox wget -q -O - --post-data 'action=install&disk=sda&mode=erase&confirm=ERASE' "$W")"
+fi
 i=0; until grep -q '^EXIT' /run/obos-install.log 2>/dev/null || [ $i -ge 120 ]; do sleep 5; i=$((i+1)); done
 tail -n 6 /run/obos-install.log | while read -r l; do r install-log "$l"; done
-r "sda partitions" "$(lsblk -no NAME,LABEL,FSTYPE,SIZE /dev/sda | tr '\n' ';')"
+r "sda partitions" "$(lsblk -no NAME,LABEL,FSTYPE,SIZE,PARTLABEL /dev/sda | tr '\n' ';')"
 r failed "$(systemctl --failed --no-legend | tr '\n' ';')"
 r SMOKE-DONE ok
 systemctl poweroff

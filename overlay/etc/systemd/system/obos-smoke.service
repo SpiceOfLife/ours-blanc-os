@@ -1,6 +1,8 @@
 [Unit]
 Description=ours-blanc OS boot self-test (smoke builds only)
 After=graphical.target obos-kiosk.service
+# Only runs when booted with obos.smoke on the kernel command line (CI / QEMU). Never on a normal boot.
+ConditionKernelCommandLine=obos.smoke
 
 [Service]
 Type=oneshot

@@ -102,9 +102,6 @@ chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive bash -c \
 log "Copying overlay"
 cp -a "$HERE/overlay/." "$ROOT/"
 echo "$VERSION" > "$ROOT/etc/obos-release"
-if [ "$SMOKE" = 1 ]; then
-  cp -a "$HERE/tests/smoke/." "$ROOT/"
-fi
 
 log "Bundling web apps"
 python3 "$HERE/scripts/gen-apps-list.py" "$ROOT/opt/obos/www/apps.json" > "$ROOT/opt/obos/apps.list"
@@ -132,7 +129,7 @@ mksquashfs "$ROOT" "$ISO/live/filesystem.squashfs" -noappend -comp zstd -Xcompre
 
 log "Writing GRUB config"
 EXTRA=""
-[ "$SMOKE" = 1 ] && EXTRA="console=ttyS0,115200 console=tty0"
+[ "$SMOKE" = 1 ] && EXTRA="console=ttyS0,115200 console=tty0 obos.smoke=install"
 sed -e "s|@VERSION@|$VERSION|g" -e "s|@EXTRA@|$EXTRA|g" "$HERE/config/grub.cfg" > "$ISO/boot/grub/grub.cfg"
 
 log "Building hybrid UEFI/BIOS ISO"

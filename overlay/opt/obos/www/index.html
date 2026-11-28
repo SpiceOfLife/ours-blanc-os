@@ -117,7 +117,7 @@
     <div class="row btn" id="reboot"><div class="t">Restart</div></div>
     <div class="row btn destructive" id="poweroff"><div class="t">Shut Down</div></div>
     <div class="row btn" id="firmware"><div class="t">UEFI firmware settings</div></div>
-    <div class="row btn" id="install"><div class="t">Install to disk…<small>Copy this system to the internal SSD or another USB stick so settings are kept.</small></div></div>
+    <div class="row btn" id="install"><div class="t">Install to disk…<small>Next to Windows (dual boot) or replacing it, or onto another USB stick.</small></div></div>
   </div>
 </main>
 
@@ -138,9 +138,10 @@
     <div class="bar"><button class="link" data-close>Cancel</button><b>Install to disk</b><span style="width:60px"></span></div>
     <div class="group" id="disks"></div>
     <div id="installConfirm" style="padding:16px;display:none">
-      <p style="margin:0 0 12px;color:var(--red)">Everything on <b id="installDisk"></b> will be erased, including Windows if it is the internal SSD.</p>
-      <input type="password" id="installWord" placeholder="Type ERASE to confirm" autocomplete="off" style="-webkit-text-security:none">
-      <div class="group" style="margin-top:12px;background:var(--bg3)"><div class="row btn destructive" id="installGo"><div class="t">Erase and install</div></div></div>
+      <div class="seg" id="installMode" style="margin-bottom:14px"></div>
+      <p id="installText" style="margin:0 0 12px"></p>
+      <input type="password" id="installWord" autocomplete="off" style="-webkit-text-security:none">
+      <div class="group" style="margin-top:12px;background:var(--bg3)"><div class="row btn" id="installGo"><div class="t" id="installGoLabel"></div></div></div>
     </div>
     <pre id="installLog" style="display:none;margin:0;padding:16px;font-size:12px;white-space:pre-wrap;color:var(--label2)"></pre>
   </div>
@@ -261,7 +262,41 @@ $("#reboot").onclick = () => confirm("Restart now?") && control({ action: "reboo
 $("#poweroff").onclick = () => confirm("Shut down now?") && control({ action: "poweroff" });
 $("#firmware").onclick = () => confirm("Restart into UEFI firmware settings?") && control({ action: "firmware" });
 
-let installTarget = "";
+let installTarget = null, installMode = "dual";
+const NEED_MIB = 6144;
+function renderInstall() {
+  const d = installTarget, dual = installMode === "dual";
+  const seg = $("#installMode"); seg.innerHTML = "";
+  if (d.windows) {
+    for (const [m, label] of [["dual", "Alongside Windows"], ["erase", "Erase disk"]]) {
+      const b = document.createElement("button"); b.textContent = label; b.setAttribute("aria-pressed", String(m === installMode));
+      b.onclick = () => { installMode = m; renderInstall(); }; seg.appendChild(b);
+    }
+  }
+  seg.style.display = d.windows ? "inline-flex" : "none";
+  const gib = (d.freeMiB / 1024).toFixed(1);
+  const enough = d.freeMiB >= NEED_MIB;
+  const t = $("#installText"), go = $("#installGo"), w = $("#installWord");
+  if (dual && d.installed) {
+    t.innerHTML = "ours-blanc OS is already installed on this disk. To reinstall, delete the <b>OBOS</b> and <b>obos-data</b> partitions in Windows Disk Management first.";
+    t.style.color = "var(--label2)"; w.style.display = go.parentElement.style.display = "none"; return;
+  }
+  if (dual && !enough) {
+    t.innerHTML = `Only <b>${gib} GB</b> of unallocated space. In Windows open <b>Disk Management</b>, right-click <b>C:</b> → <b>Shrink Volume</b> and free at least 20 GB, then restart into ours-blanc OS and try again.`;
+    t.style.color = "var(--label2)"; w.style.display = go.parentElement.style.display = "none"; return;
+  }
+  w.style.display = go.parentElement.style.display = "";
+  if (dual) {
+    t.innerHTML = `Uses the <b>${gib} GB</b> of unallocated space on /dev/${d.name}. Windows and its files are not touched; a boot menu lets you choose the system at start-up.`;
+    t.style.color = "var(--label)"; w.placeholder = "Type INSTALL to confirm"; $("#installGoLabel").textContent = "Install alongside Windows";
+    go.classList.remove("destructive");
+  } else {
+    t.innerHTML = `Everything on <b>/dev/${d.name} (${d.size})</b> will be erased${d.windows ? ", <b>including Windows</b>" : ""}.`;
+    t.style.color = "var(--red)"; w.placeholder = "Type ERASE to confirm"; $("#installGoLabel").textContent = "Erase and install";
+    go.classList.add("destructive");
+  }
+  w.value = "";
+}
 $("#install").onclick = async () => {
   $("#installConfirm").style.display = "none"; $("#installLog").style.display = "none";
   const box = $("#disks"); box.innerHTML = '<div class="row"><div class="t">Looking for disks…</div></div>';
@@ -272,16 +307,17 @@ $("#install").onclick = async () => {
     const r = document.createElement("div"); r.className = "row btn";
     r.innerHTML = '<div class="t" style="color:var(--label)"><small></small></div>';
     r.querySelector(".t").prepend(`${d.model || d.name} — ${d.size}`);
-    r.querySelector("small").textContent = `/dev/${d.name} · ${d.bus === "usb" ? "USB" : "internal"}`;
-    r.onclick = () => { installTarget = d.name; $("#installDisk").textContent = `/dev/${d.name} (${d.size})`;
-      $("#installWord").value = ""; $("#installConfirm").style.display = "block"; };
+    r.querySelector("small").textContent = `/dev/${d.name} · ${d.bus === "usb" ? "USB" : "internal"}` +
+      (d.windows ? " · Windows" : "") + (d.installed ? " · ours-blanc OS" : "") + ` · ${(d.freeMiB / 1024).toFixed(1)} GB free`;
+    r.onclick = () => { installTarget = d; installMode = d.windows ? "dual" : "erase"; $("#installConfirm").style.display = "block"; renderInstall(); };
     box.appendChild(r);
   }
   if (!box.children.length) box.innerHTML = '<div class="row"><div class="t">No other disks found</div></div>';
 };
 $("#installGo").onclick = async () => {
-  if ($("#installWord").value !== "ERASE") return toast("Type ERASE to confirm");
-  if (!(await control({ action: "install", disk: installTarget, confirm: "ERASE" }, "POST")).ok) return;
+  const word = installMode === "dual" ? "INSTALL" : "ERASE";
+  if ($("#installWord").value !== word) return toast(`Type ${word} to confirm`);
+  if (!(await control({ action: "install", disk: installTarget.name, mode: installMode, confirm: word }, "POST")).ok) return;
   $("#installConfirm").style.display = "none"; $("#disks").innerHTML = ""; const log = $("#installLog"); log.style.display = "block";
   const poll = setInterval(async () => {
     const j = await control({ action: "installlog" });
