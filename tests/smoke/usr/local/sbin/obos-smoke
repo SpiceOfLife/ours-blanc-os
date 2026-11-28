@@ -11,7 +11,7 @@ r rtprio "$(su -s /bin/sh musician -c 'ulimit -r')"
 r sched_rt_runtime "$(cat /proc/sys/kernel/sched_rt_runtime_us)"
 r persistence "$(findmnt -no SOURCE,TARGET /run/live/medium)"
 r launcher "$(busybox wget -q -O - http://127.0.0.1:8080/apps.json | head -c 60)"
-for p in 8101 8102 8103 8104 8105; do r "app:$p" "$(busybox wget -q -O - http://127.0.0.1:$p/ | grep -o '<title>[^<]*' | head -c 50)"; done
+for p in 8090 8101 8102 8103 8104 8105; do r "app:$p" "$(busybox wget -q -O - http://127.0.0.1:$p/ | grep -o '<title>[^<]*' | head -c 50)"; done
 r status "$(busybox wget -q -O - http://127.0.0.1:8080/cgi-bin/status)"
 r "control:buffer=64" "$(busybox wget -q -O - 'http://127.0.0.1:8080/cgi-bin/control?action=buffer&value=64')"
 r "control:bad" "$(busybox wget -q -O - 'http://127.0.0.1:8080/cgi-bin/control?action=buffer&value=7;id' 2>&1)"

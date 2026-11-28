@@ -9,7 +9,7 @@ It boots straight into a full-screen, touch-first launcher for the ours-blanc we
 | Kernel | `linux-image-rt-amd64` (PREEMPT_RT), threaded IRQs, USB IRQ thread at RT prio 90 (`rtirq`) |
 | Audio | PipeWire + WirePlumber, 128 frames @ 48 kHz by default (2.7 ms), adjustable 32–1024 live; USB audio interfaces are always preferred |
 | UI | `cage` (Wayland kiosk) + Chromium in kiosk mode, Web Audio / Web MIDI / microphone pre-allowed |
-| Apps (offline) | Tuner, Polygon Metronome, PB-100, UNIT-330, MIMICOPI — each served from `127.0.0.1` on its own port |
+| Apps (offline) | Scores (sheet-music viewer), Tuner, Polygon Metronome, PB-100, UNIT-330, MIMICOPI — each served from `127.0.0.1` on its own port |
 | Boot | Live system from a squashfs (read-only, can't break); settings and app data kept on a `obos-data` partition |
 
 ## What is tuned for performance
@@ -56,6 +56,29 @@ docker run --rm --privileged --platform linux/amd64 -v "$PWD":/src -w /src debia
 - **Audio files (MIMICOPI):** plug in a USB stick — it is mounted at `/media/usb-…` and shows up in the file picker.
 - **Online apps:** launcher → *Network* → Wi-Fi on → choose a network.
 - **Power button:** shuts down.
+
+## Scores — sheet music from Google Drive
+
+**Windows button = switch** between the app you are playing with and your sheet music. Scores lives in its own tab, so a running metronome or synth keeps sounding while you read.
+
+- Choose one or more Google Drive folders (e.g. *My Drive / Scores*); every PDF and image inside, including sub-folders, is downloaded to the Surface. On stage it works with Wi-Fi off.
+- Tap the right / left edge, swipe, or use a USB page-turner pedal (→ / ← / Page Down / Page Up / Space).
+- Two pages side by side in landscape, night mode, the PDF's own table of contents, and **bookmarks** — name a tune on a page of a big book (e.g. 黒本), then find it from the library search.
+- Read-only access (`drive.readonly`); nothing is ever written to your Drive.
+
+### One-time Google setup (about 5 minutes)
+
+Scores signs in with your own OAuth client, so no third party is involved.
+
+1. <https://console.cloud.google.com/> → create a project (e.g. *ours-blanc OS*).
+2. **APIs & Services → Library →** enable **Google Drive API**.
+3. **OAuth consent screen →** User type *External*, app name *ours-blanc OS Scores*, add your Gmail as a **test user**. (Leave it in *Testing*; no review needed for your own account.)
+4. **Credentials → Create credentials → OAuth client ID →** *Web application*.
+   Authorized redirect URI: `http://127.0.0.1:8090/`
+5. Copy the client ID into Scores → Settings → *Advanced*, or bake it into the image by putting it in `overlay/opt/obos/apps/scores/config.json` before building.
+6. Launcher → Wi-Fi on → Scores → *Connect Google Drive* → sign in → pick your folder.
+
+Each sync briefly re-confirms your Google sign-in (usually without asking); downloaded scores stay available offline regardless.
 
 ## Updating the bundled apps
 

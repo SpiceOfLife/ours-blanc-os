@@ -17,6 +17,9 @@ done
 passwd -l musician >/dev/null
 passwd -l root >/dev/null
 
+# Persistence mounts need their lower dirs to exist in the image.
+install -d -m 700 /var/lib/iwd
+
 # --- permissions on our scripts ---
 chmod 0755 /opt/obos/bin/* /opt/obos/www/cgi-bin/* /usr/local/sbin/* 2>/dev/null || true
 

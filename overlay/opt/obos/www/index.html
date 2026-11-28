@@ -215,6 +215,7 @@ async function loadApps() {
     const local = `http://127.0.0.1:${app.port}/`;
     const a = document.createElement("a");
     a.className = "app"; a.href = local;
+    if (app.toggle) a.onclick = (e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent("obos-toggle")); };
     a.innerHTML = `<div class="icon" style="background:${app.tint}22"><img alt="" src="${local}favicon.svg"></div>
       <div><div class="n"></div><div class="d"></div></div>`;
     a.querySelector(".n").textContent = app.name;

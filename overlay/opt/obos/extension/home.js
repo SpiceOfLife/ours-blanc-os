@@ -1,4 +1,4 @@
-// Floating Home button (top-left, out of the way) + Windows/Super key → launcher.
+// Floating Home button (bottom-left) → launcher.
 (() => {
   const HOME = "http://127.0.0.1:8080/";
   const host = document.createElement("div");
@@ -21,5 +21,4 @@
     </button>`;
   root.querySelector("button").addEventListener("click", () => location.assign(HOME));
   document.documentElement.appendChild(host);
-  addEventListener("keyup", (e) => { if (e.key === "Meta" || e.key === "OS") location.assign(HOME); }, true);
 })();

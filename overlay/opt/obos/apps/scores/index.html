@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Scores</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- ============ Library ============ -->
+<section id="library" class="screen">
+  <nav class="navbar">
+    <button class="tb" id="backToApp" title="Back to app (Windows key)" aria-label="Back to app">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>App</span></button>
+    <div class="spacer"></div>
+    <button class="tb" id="syncBtn" aria-label="Sync with Google Drive"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
+    <button class="tb" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </nav>
+  <div class="content">
+    <h1>Scores</h1>
+    <div class="searchrow">
+      <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search scores and bookmarks" autocomplete="off"></div>
+      <div class="seg" id="filter"><button data-f="all" aria-pressed="true">All</button><button data-f="recent">Recent</button><button data-f="marks">Bookmarks</button></div>
+    </div>
+    <div id="syncStatus" class="footnote"></div>
+    <div id="list"></div>
+    <div id="empty" class="emptystate" hidden>
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <h3>No scores yet</h3>
+      <p>Connect Google Drive and choose the folders that hold your sheet music.<br>They are downloaded to this Surface, so they open instantly — even offline on stage.</p>
+      <button class="filled" id="emptyConnect">Connect Google Drive</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Reader ============ -->
+<section id="reader" class="screen" hidden>
+  <div id="pages"><canvas id="c0"></canvas><canvas id="c1"></canvas></div>
+  <div class="zone left" id="zl"></div><div class="zone mid" id="zm"></div><div class="zone right" id="zr"></div>
+  <div id="chrome" class="chrome">
+    <div class="topbar">
+      <button class="tb" id="closeReader"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Library</span></button>
+      <div class="title" id="rTitle"></div>
+      <button class="tb" id="markBtn" aria-label="Add bookmark"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+      <button class="tb" id="tocBtn" aria-label="Contents"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+      <button class="tb" id="spreadBtn" aria-label="Two pages"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="9" height="16" rx="1"/><rect x="13" y="4" width="9" height="16" rx="1"/></svg></button>
+    </div>
+    <div class="bottombar">
+      <span id="pageLabel">1 / 1</span>
+      <input type="range" id="scrub" min="1" max="1" value="1" aria-label="Page">
+    </div>
+  </div>
+  <div class="pageflash" id="pageFlash"></div>
+</section>
+
+<!-- ============ Sheets ============ -->
+<div class="scrim" id="tocSheet"><div class="sheet tall">
+  <div class="bar"><span></span><b>Contents</b><button class="link" data-close>Done</button></div>
+  <div class="group" id="tocList"></div>
+</div></div>
+
+<div class="scrim" id="markSheet"><div class="sheet">
+  <div class="bar"><button class="link" data-close>Cancel</button><b>Add Bookmark</b><button class="link" id="markSave">Save</button></div>
+  <div class="pad"><input id="markName" placeholder="Tune name, e.g. Autumn Leaves" autocomplete="off"><p class="footnote" id="markHint"></p></div>
+</div></div>
+
+<div class="scrim" id="settingsSheet"><div class="sheet tall">
+  <div class="bar"><span></span><b>Settings</b><button class="link" data-close>Done</button></div>
+  <h4>Google Drive</h4>
+  <div class="group">
+    <div class="row"><div class="t">Account<small id="acct">Not connected</small></div><button class="link" id="connectBtn">Connect</button></div>
+    <div class="row btn" id="addFolder"><div class="t accent">Add folder…</div></div>
+  </div>
+  <div class="group" id="sourceList"></div>
+  <p class="footnote">Only PDF and image files in these folders (and their sub-folders) are downloaded. Sync again to pick up changes.</p>
+  <h4>Reading</h4>
+  <div class="group">
+    <div class="row"><div class="t">Two pages side by side in landscape</div><input type="checkbox" class="switch" id="optSpread" checked></div>
+    <div class="row"><div class="t">Turn two pages at a time<small>When two pages are shown</small></div><input type="checkbox" class="switch" id="optTurnTwo"></div>
+    <div class="row"><div class="t">Night mode<small>Inverts pages for dark stages</small></div><input type="checkbox" class="switch" id="optNight"></div>
+  </div>
+  <p class="footnote">Turn pages by tapping the left/right edge, swiping, or with a USB page-turner pedal (arrow / Page Up / Page Down keys).</p>
+  <h4>Storage</h4>
+  <div class="group">
+    <div class="row"><div class="t">Downloaded<small id="storageInfo">—</small></div></div>
+    <div class="row btn destructive" id="clearAll"><div class="t">Remove all downloaded scores</div></div>
+  </div>
+  <h4>Advanced</h4>
+  <div class="group">
+    <div class="row"><div class="t">OAuth client ID<small>Google Cloud → Credentials → Web application, redirect URI <code>http://127.0.0.1:8090/</code></small></div></div>
+    <div class="pad"><input id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></div>
+  </div>
+</div></div>
+
+<div class="scrim" id="folderSheet"><div class="sheet tall">
+  <div class="bar"><button class="link" data-close>Cancel</button><b id="folderTitle">My Drive</b><button class="link" id="folderUse">Add</button></div>
+  <div class="crumbs" id="crumbs"></div>
+  <div class="group" id="folderList"></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
