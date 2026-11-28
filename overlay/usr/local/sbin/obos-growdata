@@ -1,0 +1,17 @@
+#!/bin/sh
+# Grow the obos-data partition to fill the rest of its disk.
+# Disk images (.img) are flashed small; on a 32–256 GB card this hands the whole rest to your data.
+# Does nothing when obos-data is not the last partition (e.g. dual boot next to Windows) or already fills the disk.
+DEV=$(blkid -L obos-data 2>/dev/null) || exit 0
+NAME=${DEV#/dev/}
+DISK=$(lsblk -no PKNAME "$DEV" | head -1); [ -n "$DISK" ] || exit 0
+PART=$(cat "/sys/class/block/$NAME/partition")
+START=$(cat "/sys/class/block/$NAME/start")
+END=$((START + $(cat "/sys/class/block/$NAME/size")))
+TOTAL=$(cat "/sys/class/block/$DISK/size")
+[ $(( (TOTAL - END) / 2048 )) -gt 64 ] || exit 0                 # less than 64 MiB to gain
+for p in /sys/class/block/"$DISK"/"$DISK"*; do                     # something after us? leave it alone
+  [ -r "$p/start" ] && [ "$(cat "$p/start")" -gt "$START" ] && exit 0
+done
+echo "obos-growdata: growing $DEV to fill /dev/$DISK"
+growpart "/dev/$DISK" "$PART" && resize2fs "$DEV"

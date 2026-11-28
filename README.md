@@ -43,7 +43,9 @@ docker run --rm --privileged --platform linux/amd64 -v "$PWD":/src -w /src debia
 
 ## Install on the Surface Pro 3
 
-1. Write the ISO to a USB stick (balenaEtcher, or `dd if=… of=/dev/diskN bs=4m`).
+1. Write an image to a USB stick or microSD card with balenaEtcher (it takes both files directly):
+   - **`ours-blanc-os-<version>.img.xz` — recommended**, especially for the Surface's **microSD slot**. A normal GPT disk with a FAT32 EFI partition (`EFI/BOOT/BOOTX64.EFI`) that firmware accepts from any removable media. It boots as a complete system (settings and A/B updates work), and on first boot the data partition grows to fill the card, so the card itself can be your ours-blanc OS without touching the SSD.
+   - `ours-blanc-os-<version>.iso` — classic hybrid ISO for USB sticks (some firmwares, including the Surface's microSD slot, ignore it).
 2. Surface UEFI: hold **Volume Up** and press **Power**. Set **Secure Boot → Disabled**, and in **Configure Alternate System Boot Order** choose **USB → SSD**.
 3. Boot from the stick. It runs as-is (use *run from RAM* to unplug the stick after boot).
 4. Install it on the SSD — either **next to Windows (dual boot)** or replacing Windows. See below.

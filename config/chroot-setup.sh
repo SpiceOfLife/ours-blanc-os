@@ -26,7 +26,7 @@ install -d -m 700 /var/lib/iwd
 chmod 0755 /opt/obos/bin/* /opt/obos/www/cgi-bin/* /usr/local/sbin/* 2>/dev/null || true
 
 # --- services ---
-systemctl enable obos-kiosk.service obos-tune.service obos-update-confirm.service
+systemctl enable obos-kiosk.service obos-tune.service obos-update-confirm.service obos-growdata.service
 systemctl enable obos-smoke.service   # inert unless booted with obos.smoke
 [ "${SMOKE:-0}" = 1 ] && systemctl mask serial-getty@ttyS0.service
 systemctl enable iwd.service systemd-resolved.service 2>/dev/null || true

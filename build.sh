@@ -6,7 +6,7 @@
 #   sudo SMOKE=1 ./build.sh         # adds a boot self-test that prints results to the serial port
 #
 # Host requirements: x86_64 Linux, root, debootstrap squashfs-tools xorriso
-# grub-pc-bin grub-efi-amd64-bin mtools python3.
+# grub-pc-bin grub-efi-amd64-bin mtools python3 dosfstools gdisk e2fsprogs xz-utils.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -138,4 +138,10 @@ log "Building hybrid UEFI/BIOS ISO"
 ISO_FILE="$OUT/ours-blanc-os-$VERSION.iso"
 grub-mkrescue -o "$ISO_FILE" "$ISO" -- -volid OBOS >/dev/null 2>&1
 ( cd "$OUT" && sha256sum "$(basename "$ISO_FILE")" > "$(basename "$ISO_FILE").sha256" )
-log "Done: $ISO_FILE ($(du -h "$ISO_FILE" | cut -f1))"
+
+log "Building flashable disk image (microSD / USB)"
+IMG_FILE="$OUT/ours-blanc-os-$VERSION.img"
+"$HERE/scripts/make-img.sh" "$ISO" "$IMG_FILE"
+xz -T0 -6 -f "$IMG_FILE"
+( cd "$OUT" && sha256sum "$(basename "$IMG_FILE").xz" > "$(basename "$IMG_FILE").xz.sha256" )
+log "Done: $ISO_FILE ($(du -h "$ISO_FILE" | cut -f1)), $IMG_FILE.xz ($(du -h "$IMG_FILE.xz" | cut -f1))"

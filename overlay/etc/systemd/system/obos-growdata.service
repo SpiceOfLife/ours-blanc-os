@@ -1,0 +1,11 @@
+[Unit]
+Description=ours-blanc OS: let the data partition use the whole card/disk
+After=local-fs.target
+Before=obos-kiosk.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/obos-growdata
+
+[Install]
+WantedBy=multi-user.target

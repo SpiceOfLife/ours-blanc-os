@@ -20,7 +20,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin mtools python3 ca-certificates
+            grub-pc-bin grub-efi-amd64-bin mtools python3 ca-certificates \
+            dosfstools gdisk e2fsprogs xz-utils
 
       - name: Build ISO (Debian 13 + PREEMPT_RT)
         shell: bash

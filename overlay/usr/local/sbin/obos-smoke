@@ -30,6 +30,8 @@ if findmnt -no SOURCE /run/live/medium | grep -q '^/dev/sd'; then
   r "version / slot" "$(cat /etc/obos-release) / $(sed -n 's/.*obos\.slot=\([a-z-]*\).*/\1/p' /proc/cmdline)"
   r "grubenv" "$(grub-editenv $ENVF list 2>&1 | tr '\n' ' ')"
   r "home mount" "$(findmnt -no SOURCE,FSTYPE /home | head -c 120)"
+  r "data partition" "$(lsblk -no NAME,SIZE,FSTYPE "$(blkid -L obos-data)" 2>&1; df -h /run/live/persistence/* 2>/dev/null | tail -1)"
+  r "growdata" "$(systemctl show -p Result --value obos-growdata) $(journalctl -b -u obos-growdata -o cat 2>/dev/null | tail -2 | tr '\n' ' ')"
   if grep -q 'obos.slot=live ' /proc/cmdline && [ "$(cat /etc/obos-release)" = smoke ] && ls /media/usb-*/ours-blanc-os-*.iso >/dev/null 2>&1; then
     r "update check" "$(/usr/local/sbin/obos-update check)"
     /usr/local/sbin/obos-update apply usb > /tmp/upd.log 2>&1; r "update apply exit" "$?"
