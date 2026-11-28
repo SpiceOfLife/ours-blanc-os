@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, release]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -25,8 +25,9 @@ jobs:
       - name: Build ISO (Debian 13 + PREEMPT_RT)
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          [ "$GITHUB_REF_TYPE" = tag ] || VERSION="$(date +%Y.%m.%d)-${GITHUB_SHA::7}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"
+          elif [ "$GITHUB_REF_NAME" = release ]; then VERSION="$(cat VERSION)"
+          else VERSION="$(date +%Y.%m.%d)-${GITHUB_SHA::7}"; fi
           VERSION="$VERSION" ./build.sh
 
       - uses: actions/upload-artifact@v4
@@ -60,7 +61,8 @@ jobs:
 
   release:
     needs: [iso, boot-test]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publish on a version tag, or on every push to the "release" branch (version from the VERSION file)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -84,8 +86,17 @@ jobs:
           done
           rm -f key.pem
           ls -l out
+      - name: Release name
+        id: ver
+        run: |
+          f=$(ls out/ours-blanc-os-*.iso | head -1); v=$(basename "$f" .iso); v=${v#ours-blanc-os-}
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: ours-blanc OS ${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           files: out/*
           generate_release_notes: true

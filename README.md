@@ -84,7 +84,7 @@ Settings, app data and downloaded scores live on `obos-data` and are never touch
 
 Only updates **signed by this repository's CI** are accepted (ed25519; the public key is `config/update-signing.pub`, built into the image). A damaged or foreign file is rejected before anything changes. The install runs at idle priority, so you can keep playing while it downloads.
 
-**Publishing an update:** push a tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. CI builds, boot-tests, signs and publishes the release.
+**Publishing an update:** set the new version in `VERSION` and push to the `release` branch (`git push origin main:release`) — or push a tag such as `v1.0.1`. CI builds, boot-tests, signs and publishes the release (served from GitHub's fast download CDN, unlike Actions artifacts).
 
 One-time setup: add the private signing key as the Actions secret **`UPDATE_SIGNING_KEY`** (repo → Settings → Secrets and variables → Actions → New repository secret → paste the whole `update-signing.key` file). Without it, tagged releases fail on purpose rather than ship unsigned.
 
