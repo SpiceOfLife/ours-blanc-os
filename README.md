@@ -46,8 +46,27 @@ docker run --rm --privileged --platform linux/amd64 -v "$PWD":/src -w /src debia
 1. Write the ISO to a USB stick (balenaEtcher, or `dd if=… of=/dev/diskN bs=4m`).
 2. Surface UEFI: hold **Volume Up** and press **Power**. Set **Secure Boot → Disabled**, and in **Configure Alternate System Boot Order** choose **USB → SSD**.
 3. Boot from the stick. It runs as-is (use *run from RAM* to unplug the stick after boot).
-4. To install to the internal SSD (**this erases Windows**): launcher → *System* → *Install to disk…*, pick the internal disk, type `ERASE`. Afterwards remove the stick and restart.
-   You can also install onto a second USB stick the same way to get a stick that keeps your settings.
+4. Install it on the SSD — either **next to Windows (dual boot)** or replacing Windows. See below.
+
+## Dual boot with Windows
+
+ours-blanc OS goes into free space on the SSD. Windows and its files stay untouched; the only change on the shared EFI partition is a new `EFI/obos` folder.
+
+**In Windows first**
+
+1. **Back up the BitLocker recovery key** (Settings → Privacy & security → Device encryption, or <https://account.microsoft.com/devices/recoverykey>). Changing the boot order can make Windows ask for it once.
+2. **Turn off Fast Startup**: Control Panel → Power Options → *Choose what the power buttons do* → untick *Turn on fast startup*.
+3. **Make room**: right-click Start → *Disk Management* → right-click **C:** → *Shrink Volume* → e.g. **20480 MB** (minimum 6 GB; 20 GB+ leaves room for lots of scores). Leave the new space *Unallocated*.
+
+**Then from the USB stick**
+
+4. Boot ours-blanc OS from the stick → launcher → *System* → *Install to disk…* → pick the internal SSD → **Alongside Windows** → type `INSTALL`.
+5. Remove the stick and restart. A menu appears for 5 seconds:
+   - **ours-blanc OS** (default)
+   - **Windows**
+   - Safe mode, UEFI firmware settings
+
+The clock is kept in local time like Windows, so it is correct in both systems. To remove ours-blanc OS later, delete the `OBOS` and `obos-data` partitions in Disk Management, extend C:, and run `bcdedit /enum firmware` / remove the *obos* entry (or simply leave it; Windows Boot Manager still boots normally if chosen first in UEFI).
 
 ## Using it
 
