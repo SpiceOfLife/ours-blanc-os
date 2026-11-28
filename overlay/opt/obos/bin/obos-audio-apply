@@ -1,0 +1,13 @@
+#!/bin/sh
+# Re-apply the saved buffer size / sample rate to the PipeWire graph.
+CONF=$HOME/.config/obos/audio.conf
+[ -f "$CONF" ] && . "$CONF"
+i=0; until pw-cli info 0 >/dev/null 2>&1 || [ $i -ge 50 ]; do sleep 0.2; i=$((i+1)); done
+[ -n "${BUFFER:-}" ] && pw-metadata -n settings 0 clock.force-quantum "$BUFFER" >/dev/null 2>&1
+[ -n "${RATE:-}" ] && pw-metadata -n settings 0 clock.force-rate "$RATE" >/dev/null 2>&1
+# Wi-Fi stays off unless the musician turned it on.
+if [ "${WIFI:-off}" = on ]; then P=on; else P=off; fi
+for d in $(iwctl device list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '$1 ~ /^wl/ {print $1}'); do
+  iwctl device "$d" set-property Powered "$P" >/dev/null 2>&1
+done
+exit 0

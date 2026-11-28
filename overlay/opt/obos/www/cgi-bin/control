@@ -1,0 +1,78 @@
+#!/bin/sh
+# POST/GET actions from the launcher. Every value is checked against an allow-list.
+. /opt/obos/lib/cgi.sh
+BODY=""
+if [ "${REQUEST_METHOD:-GET}" = POST ] && [ -n "${CONTENT_LENGTH:-}" ]; then
+  BODY=$(head -c "$CONTENT_LENGTH")
+fi
+get() { v=$(param "$1"); [ -z "$v" ] && [ -n "$BODY" ] && v=$(param "$1" "$BODY"); printf '%s' "$v"; }
+ok() { json_headers; printf '{"ok":true%s}\n' "${1:-}"; exit 0; }
+fail() { json_headers; printf '{"ok":false,"error":%s}\n' "$(jstr "$1")"; exit 0; }
+
+action=$(get action)
+case $action in
+  buffer)
+    v=$(get value)
+    case $v in 32|64|128|256|512|1024) ;; *) fail "invalid buffer" ;; esac
+    pw-metadata -n settings 0 clock.force-quantum "$v" >/dev/null 2>&1
+    BUFFER=$v; save_conf; ok ;;
+  rate)
+    v=$(get value)
+    case $v in 44100|48000|88200|96000) ;; *) fail "invalid rate" ;; esac
+    pw-metadata -n settings 0 clock.force-rate "$v" >/dev/null 2>&1
+    RATE=$v; save_conf; ok ;;
+  relaunch)
+    ( sleep 0.3; pkill -x chromium ) >/dev/null 2>&1 &
+    ok ;;
+  poweroff) ( sleep 0.3; systemctl poweroff ) >/dev/null 2>&1 & ok ;;
+  reboot)   ( sleep 0.3; systemctl reboot )   >/dev/null 2>&1 & ok ;;
+  firmware) ( sleep 0.3; systemctl reboot --firmware-setup ) >/dev/null 2>&1 & ok ;;
+  wifi)
+    v=$(get value); case $v in on|off) ;; *) fail "invalid value" ;; esac
+    dev=$(wifi_dev); [ -n "$dev" ] || fail "no Wi-Fi device"
+    iwctl device "$dev" set-property Powered "$v" >/dev/null 2>&1 || fail "could not switch Wi-Fi"
+    WIFI=$v; save_conf; ok ;;
+  scan)
+    dev=$(wifi_dev); [ -n "$dev" ] || fail "no Wi-Fi device"
+    iwctl station "$dev" scan >/dev/null 2>&1; sleep 3
+    list=$(iwctl station "$dev" get-networks 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '
+      /^-+$/ {n++; next} n>=2 && NF>=3 {
+        sec=$(NF-1); line=$0; sub(/^[ >]+/, "", line); sub(/[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]*$/, "", line)
+        gsub(/\\/, "\\\\", line); gsub(/"/, "\\\"", line)
+        printf "%s{\"ssid\":\"%s\",\"security\":\"%s\"}", (c++ ? "," : ""), line, sec }')
+    ok ",\"networks\":[${list}]" ;;
+  connect)
+    ssid=$(get ssid); pass=$(get pass)
+    [ -n "$ssid" ] || fail "missing network name"
+    dev=$(wifi_dev); [ -n "$dev" ] || fail "no Wi-Fi device"
+    if [ -n "$pass" ]; then
+      iwctl --passphrase "$pass" station "$dev" connect "$ssid" >/dev/null 2>&1 || fail "could not connect"
+    else
+      iwctl station "$dev" connect "$ssid" >/dev/null 2>&1 || fail "could not connect"
+    fi
+    ok ;;
+  disks)
+    boot=$(findmnt -no SOURCE /run/live/medium 2>/dev/null | sed 's#/dev/##; s/p\?[0-9]*$//')
+    list=""
+    while read -r l; do
+      f() { printf '%s' "$l" | sed -n "s/.*$1=\"\([^\"]*\)\".*/\1/p"; }
+      n=$(f NAME); n=${n#/dev/}
+      case $n in sd[a-z]|nvme[0-9]n[0-9]|mmcblk[0-9]) ;; *) continue ;; esac
+      [ "$n" = "$boot" ] && continue
+      list="$list${list:+,}{\"name\":$(jstr "$n"),\"size\":$(jstr "$(f SIZE)"),\"bus\":$(jstr "$(f TRAN)"),\"model\":$(jstr "$(f MODEL)")}"
+    done <<EOF2
+$(lsblk -dnpPo NAME,SIZE,TRAN,MODEL 2>/dev/null)
+EOF2
+    ok ",\"disks\":[${list}]" ;;
+  install)
+    d=$(get disk)
+    case $d in sd[a-z]|nvme[0-9]n[0-9]|mmcblk[0-9]) ;; *) fail "invalid disk" ;; esac
+    [ "$(get confirm)" = ERASE ] || fail "not confirmed"
+    systemctl start --no-block "obos-install@$d.service" || fail "could not start installer"
+    ok ;;
+  installlog)
+    json_headers
+    log=$(tail -c 2000 /run/obos-install.log 2>/dev/null | tr -d '\r\000-\011\013-\037' | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s\\n", $0}')
+    printf '{"ok":true,"log":"%s"}\n' "$log"; exit 0 ;;
+  *) fail "unknown action" ;;
+esac

@@ -1,0 +1,8 @@
+# Keep every USB audio / MIDI device fully powered.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{bInterfaceClass}=="01", TEST=="../power/control", ATTR{../power/control}="on"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{bDeviceClass}=="00", TEST=="power/control", ATTR{power/control}="on"
+# Let PipeWire's realtime threads find the USB audio class devices quickly.
+SUBSYSTEM=="sound", KERNEL=="pcmC*", GROUP="audio", MODE="0660"
+# Auto-mount USB sticks (audio files for MIMICOPI etc.) at /media/usb-<name>
+ACTION=="add", SUBSYSTEMS=="usb", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="OBOS", ENV{ID_FS_LABEL}!="OBOS-EFI", ENV{ID_FS_LABEL}!="obos-data", ENV{ID_FS_TYPE}=="vfat|exfat|ntfs|ntfs3", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect -o uid=1000,gid=1000,umask=022 $devnode /media/usb-%k"
+ACTION=="add", SUBSYSTEMS=="usb", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="obos-data", ENV{ID_FS_TYPE}=="ext4|btrfs|xfs", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect $devnode /media/usb-%k"

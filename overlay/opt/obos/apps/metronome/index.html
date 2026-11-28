@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="複数の連符を同時に鳴らせるポリリズム・メトロノーム。N連符をN角形（円・三角・四角・五角形…）と色、倍音の音程で表すので、3:2 や 4:3、5:4 の重なりが目と耳でわかります。iPhone ではホーム画面に追加してアプリとして使え、画面ロック中も鳴らせます。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ours-blanc">
+<meta property="og:title" content="Polygon Metronome｜ours-blanc">
+<meta property="og:description" content="連符を図形と音程で見て聴く、ポリリズム・メトロノーム。3:2・4:3・5:4 も、重ねて鳴らせます。">
+<meta property="og:image" content="https://metronome.ours-blanc.app/og.png">
+<meta property="og:url" content="https://metronome.ours-blanc.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://metronome.ours-blanc.app/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","@id":"https://metronome.ours-blanc.app/#app","name":"Polygon Metronome","alternateName":"ポリリズム・メトロノーム","url":"https://metronome.ours-blanc.app/","description":"複数の連符を同時に鳴らせるポリリズム・メトロノーム。N連符をN角形（円・三角・四角・五角形…）と色、倍音の音程で表すので、3:2 や 4:3、5:4 の重なりが目と耳でわかります。iPhone ではホーム画面に追加してアプリとして使え、画面ロック中も鳴らせます。","image":"https://metronome.ours-blanc.app/og.png","inLanguage":"ja","applicationCategory":"MultimediaApplication","operatingSystem":"Web ブラウザ（iPhone / iPad / Android / Windows / macOS）","browserRequirements":"Requires JavaScript. Requires HTML5.","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"featureList":["複数の連符を同時に再生（最大6レイヤー・1〜12連）","連符を多角形と色で表示","倍音列の音程で鳴る","タップテンポ・プリセット","画面ロック中もバックグラウンド再生"],"publisher":{"@type":"Organization","@id":"https://ours-blanc.app/#org","name":"ours-blanc","url":"https://ours-blanc.app/","logo":"https://ours-blanc.app/og.png"},"author":{"@type":"Person","@id":"https://yusuke-omura.pages.dev/#person","name":"大村優介","alternateName":"Yusuke Omura","url":"https://yusuke-omura.pages.dev/","jobTitle":"ジャズピアニスト・作編曲家・ソフトウェアエンジニア","sameAs":["https://www.youtube.com/@yusukemusic0726","https://www.instagram.com/___yusukeomura___/","https://github.com/SpiceOfLife"]}}</script>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#E8EBEF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Polygon">
+<style>*{box-sizing:border-box}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Polygon Metronome｜ポリリズム・連符メトロノーム（無料）｜ours-blanc</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: Bauhaus geometry. Stage (concentric polygons + timeline) beside a control panel; stacks on phones.
+   Color follows Kandinsky's Bauhaus pairing: circle=blue, triangle=yellow, square=red. Color, shape and pitch are all keyed to the tuplet count. */
+:root{
+  --bg:#E8EBEF; --surface:#F7F8FA; --ink:#15171C; --muted:#5B616E; --line:#CDD2DA; --accent:#D2372B; --pro:#C99700;
+  --n1:#2551A8; --n2:#6E7787; --n3:#D9A400; --n4:#D2372B; --n5:#228A59; --n6:#6A47A8;
+  --n7:#E06F14; --n8:#13858C; --n9:#C2367B; --n10:#4F6B12; --n11:#8A4B26; --n12:#3B4BC8;
+  --display:"Jost","Futura","Century Gothic","Avenir Next",system-ui,sans-serif;
+  --body:"Jost","Avenir Next","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#101216; --surface:#191C22; --ink:#ECEEF2; --muted:#8C93A1; --line:#2B3039; --accent:#F0503F; --pro:#F2C230;
+  --n1:#5B86E0; --n2:#9AA3B3; --n3:#F2C230; --n4:#F0503F; --n5:#3DBB80; --n6:#9877D8;
+  --n7:#F58C3A; --n8:#2DB7BF; --n9:#E65B9F; --n10:#94B83A; --n11:#C98257; --n12:#7381F0;
+  color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#101216; --surface:#191C22; --ink:#ECEEF2; --muted:#8C93A1; --line:#2B3039; --accent:#F0503F; --pro:#F2C230;
+  --n1:#5B86E0; --n2:#9AA3B3; --n3:#F2C230; --n4:#F0503F; --n5:#3DBB80; --n6:#9877D8;
+  --n7:#F58C3A; --n8:#2DB7BF; --n9:#E65B9F; --n10:#94B83A; --n11:#C98257; --n12:#7381F0;
+  color-scheme:dark }
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;
+  -webkit-tap-highlight-color:transparent;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+.wrap{max-width:1120px;margin:0 auto;padding-block:18px 32px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(1.5rem,4vw,2.1rem);letter-spacing:-.01em;margin:0;line-height:1;text-wrap:balance}
+h1 small{display:block;font-size:.72rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.hint{color:var(--muted);font-size:.85rem}
+
+.app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:820px){.app{grid-template-columns:minmax(0,1fr)}}
+
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dial{position:relative;width:100%;max-width:560px;aspect-ratio:1;margin:0 auto}
+.dial canvas{width:100%;height:100%;display:block}
+#timeline{width:100%;display:block;max-width:560px;margin:0 auto;height:0}
+
+.transport{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+.play{width:72px;height:72px;border-radius:50%;border:none;background:var(--accent);display:grid;place-items:center;flex:none;transition:transform .08s}
+.play:active{transform:scale(.95)}
+.play svg{width:28px;height:28px;fill:var(--surface)}
+.tempo{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 230px;max-width:360px}
+.tempo-row{display:flex;align-items:center;gap:8px}
+.bpm{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:2.4rem;font-weight:600;line-height:1;min-width:3.2ch;text-align:right}
+.unit{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);line-height:1.2}
+.sq{width:38px;height:38px;border:1.5px solid var(--line);background:var(--surface);border-radius:0;font-size:1.2rem;line-height:1;display:grid;place-items:center;flex:none}
+.sq:hover{border-color:var(--ink)}
+.tap{height:38px;padding:0 14px;border:1.5px solid var(--ink);background:transparent;font-weight:600;letter-spacing:.12em;font-size:.8rem}
+input[type=range]{width:100%;accent-color:var(--ink)}
+
+.panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+.box{background:var(--surface);border:1px solid var(--line);padding:14px}
+.box h2{font-family:var(--display);font-size:.78rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:transparent;padding:6px 11px;font-family:var(--mono);font-size:.85rem}
+.chip:hover{border-color:var(--ink)}
+
+.layers{display:flex;flex-direction:column;gap:8px}
+.layer{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);background:var(--bg);border-left:6px solid var(--c)}
+.layer.muted{opacity:.5}
+.layer svg.shape{width:44px;height:44px}
+.lmid{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ltop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nstep{display:flex;align-items:center;gap:4px}
+.nstep .sq{width:30px;height:30px;font-size:1rem}
+.nval{font-family:var(--display);font-weight:600;font-size:1.25rem;min-width:3.4em;text-align:center}
+.pitch{font-family:var(--mono);font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lvol{display:flex;align-items:center;gap:6px}
+.lvol span{font-size:.7rem;color:var(--muted);letter-spacing:.1em}
+.lact{display:flex;flex-direction:column;gap:5px;align-items:stretch}
+.tog{border:1.5px solid var(--line);background:transparent;font-size:.72rem;padding:4px 8px;letter-spacing:.06em;white-space:nowrap}
+.tog[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.del{border:none;background:transparent;color:var(--muted);font-size:.75rem;padding:2px}
+.del:hover{color:var(--accent)}
+.add{border:1.5px dashed var(--line);background:transparent;padding:10px;font-weight:500;color:var(--muted)}
+.add:hover{border-color:var(--ink);color:var(--ink)}
+.add:disabled{opacity:.4;cursor:default}
+
+.settings{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center;font-size:.9rem}
+.settings select{border:1.5px solid var(--line);background:var(--bg);padding:5px 8px}
+.settings label.check{display:flex;gap:8px;align-items:center}
+.lockbtn{border:1.5px dashed var(--line);background:transparent;font-size:.72rem;padding:4px 8px;letter-spacing:.06em;white-space:nowrap;color:var(--muted)}
+.lockbtn:hover{border-color:var(--pro);color:var(--ink)}
+.pro{border-color:var(--pro)}
+.pro h2{display:flex;align-items:center;gap:8px}
+.pro h2 b{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;border:1px solid var(--pro);color:var(--pro);padding:1px 6px}
+.sets{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-bottom:10px}
+.setpad{aspect-ratio:1;border:1.5px solid var(--line);background:var(--bg);font-family:var(--mono);font-size:.72rem;color:var(--muted);display:grid;place-items:center;padding:0}
+.setpad.on{border-color:var(--ink);color:var(--ink);background:var(--surface)}
+.profeat{margin:0 0 10px;padding-left:1.1em;font-size:.86rem;line-height:1.65;color:var(--ink)}
+.prolink{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--pro);color:var(--ink);text-decoration:none;padding:8px 12px;font-weight:600;font-size:.88rem}
+.prolink:hover{background:var(--pro);color:var(--bg)}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(560px,calc(100% - 32px));background:var(--surface);border:1.5px solid var(--pro);color:var(--ink);padding:10px 14px;font-size:.9rem;display:flex;gap:12px;align-items:center;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast a{color:var(--ink);font-weight:600;white-space:nowrap}
+.resume{align-self:center;border:1.5px solid var(--accent);background:transparent;color:var(--accent);padding:8px 14px;font-weight:600}
+.legend{font-size:.82rem;color:var(--muted);line-height:1.6;margin:10px 0 0}
+@media (prefers-reduced-motion: reduce){.play{transition:none}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><small><a href="https://ours-blanc.app/" style="color:inherit;text-decoration:none">ours-blanc</a></small>Polygon Metronome</h1>
+    <span class="hint">連符ごとに図形・色・音程が変わるポリリズム・メトロノーム ／ Space で再生</span>
+  </header>
+
+  <div class="app">
+    <section class="stage" aria-label="ビジュアル">
+      <div class="dial"><canvas id="dial" aria-label="連符を多角形で表示"></canvas></div>
+      <canvas id="timeline" aria-label="1周分のタイムライン"></canvas>
+      <div class="transport">
+        <button class="play" id="play" aria-label="再生"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 4l14 8-14 8z"/></svg></button>
+        <div class="tempo">
+          <div class="tempo-row">
+            <button class="sq" id="bpmDown" aria-label="テンポを下げる">−</button>
+            <div class="bpm" id="bpmVal">96</div>
+            <div class="unit">BPM<br><span id="refLabel">基準 4</span></div>
+            <button class="sq" id="bpmUp" aria-label="テンポを上げる">+</button>
+            <button class="tap" id="tap">TAP</button>
+          </div>
+          <input type="range" id="bpm" min="20" max="300" step="1" value="96" aria-label="テンポ">
+        </div>
+      </div>
+      <button class="resume" id="resume" hidden>音が止まっています。タップして再開</button>
+    </section>
+
+    <section class="panel">
+      <div class="box">
+        <h2>プリセット</h2>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div class="box">
+        <h2>連符レイヤー</h2>
+        <div class="layers" id="layers"></div>
+        <button class="add" id="add" style="margin-top:8px;width:100%">＋ レイヤーを追加</button>
+      </div>
+      <div class="box pro" id="probox">
+        <h2>セット <b>PRO</b></h2>
+        <div class="sets" id="sets"></div>
+        <ul class="profeat">
+          <li>連符のセットを最大8個。セットごとに繰り返し回数（∞・1〜8回）、パッドや MIDI ノートで切り替え</li>
+          <li>連符ごとに MIDI OUT（最大10）。好きな音源を鳴らせる。コードパッドとボイシングの割り当ても</li>
+          <li>鳴らない拍の設定、図形の辺をクリックして拍の間の好きな位置に音を追加</li>
+          <li>Mac / Windows のスタンドアローン、VST3 / AU（Logic 用 MIDI FX 付き）、DAW のテンポに同期</li>
+        </ul>
+        <a class="prolink" href="https://metronome.ours-blanc.app/pro/">Polygon Metronome Pro を見る — $9.99 →</a>
+      </div>
+      <div class="box">
+        <h2>サウンド</h2>
+        <div class="settings">
+          <span>基音 (1連)</span>
+          <select id="f0">
+            <option value="130.81">C3 · 131 Hz</option>
+            <option value="164.81">E3 · 165 Hz</option>
+            <option value="196">G3 · 196 Hz</option>
+            <option value="220">A3 · 220 Hz</option>
+            <option value="261.63">C4 · 262 Hz</option>
+          </select>
+          <span>音程</span>
+          <label class="check"><input type="checkbox" id="snap"> 平均律に丸める</label>
+          <span>バックグラウンド</span>
+          <label class="check"><input type="checkbox" id="bg" checked> 画面ロック中・ほかのアプリ使用中も鳴らす</label>
+          <span>音量</span>
+          <input type="range" id="master" min="0" max="1" step="0.01" value="0.85" aria-label="マスター音量">
+        </div>
+        <p class="legend">N連符の音程は「基音 × N」の倍音列です。3:2 なら完全5度、5:4 なら長3度で鳴り、リズム比と音程比が一致します。各連符の1拍目はアクセントで強く鳴ります。</p>
+        <p class="legend">携帯ゲーム機 R36S やブラウザで動く <a href="https://metronome.ours-blanc.app/r36s/" style="color:inherit">WASM-4 版</a> もあります。</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"><span id="toastText"></span><a href="https://metronome.ours-blanc.app/pro/">Pro を見る</a></div>
+<script>
+(() => {
+  const NAMES = {1:'1拍',2:'2連',3:'3連',4:'4連',5:'5連',6:'6連',7:'7連',8:'8連',9:'9連',10:'10連',11:'11連',12:'12連'};
+  const NOTE = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const PRESETS = [
+    {label:'3:2', ns:[2,3]}, {label:'4:3', ns:[4,3]}, {label:'5:4', ns:[4,5]},
+    {label:'3:4:5', ns:[4,3,5]}, {label:'2:3:5', ns:[2,3,5]}, {label:'7:4', ns:[4,7]},
+    {label:'1:3:4:5', ns:[1,3,4,5]}
+  ];
+  const MAX_LAYERS = 6;
+
+  // ---------- state ----------
+  let uid = 1;
+  const mk = (n) => ({id: uid++, n, vol: 0.8, mute: false});
+  let state = {bpm: 96, f0: 220, snap: false, master: 0.85, bg: true, layers: [mk(4), mk(3)], ref: 1};
+  try {
+    const s = JSON.parse(localStorage.getItem('polygon-metronome') || 'null');
+    if (s && Array.isArray(s.layers) && s.layers.length) {
+      state = Object.assign(state, s);
+      uid = Math.max(...state.layers.map(l => l.id)) + 1;
+    }
+  } catch (e) {}
+  let saveT;
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('polygon-metronome', JSON.stringify(state)); } catch (e) {} }, 250); };
+  const refLayer = () => state.layers.find(l => l.id === state.ref) || state.layers[0];
+
+  // ---------- audio ----------
+  // Each layer is rendered once into a buffer exactly one cycle long and played with a looping
+  // AudioBufferSourceNode. All layers share the same loop length and start time, so they stay
+  // sample-locked with no JS timers — playback keeps going when the page is in the background,
+  // where iOS throttles or freezes timers. A silent looping <audio> element keeps the iOS audio
+  // session in "media playback" mode so the AudioContext is not suspended when the screen locks
+  // or another app comes to the front, and it gives us lock-screen controls via Media Session.
+  let ctx, master, comp, keepAlive = null, keepAliveOwnPause = false;
+  const layerGain = new Map();   // layer id -> GainNode (volume / mute)
+  const voices = new Map();      // layer id -> { src, g, key }
+  const bufCache = new Map();    // render key -> AudioBuffer (cleared when loop length changes)
+  let playing = false, anchor = 0, loopLen = 1, curFrames = 0, wake = null;
+  const cycleDur = () => refLayer().n * 60 / state.bpm;
+  const phaseAt = (t) => (t - anchor) / loopLen;
+  const mod = (a, m) => ((a % m) + m) % m;
+
+  function ensureAudio() {
+    if (ctx) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'});
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.ratio.value = 4;
+    master = ctx.createGain(); master.gain.value = state.master;
+    master.connect(comp); comp.connect(ctx.destination);
+    ctx.onstatechange = () => { if (playing && ctx.state !== 'running' && document.visibilityState === 'visible') recover(); updateStatus(); };
+  }
+  function gainFor(l) {
+    let g = layerGain.get(l.id);
+    if (!g) { g = ctx.createGain(); g.gain.value = l.mute ? 0 : l.vol; g.connect(master); layerGain.set(l.id, g); }
+    return g;
+  }
+  function applyGains() {
+    if (!ctx) return;
+    for (const l of state.layers) gainFor(l).gain.setTargetAtTime(l.mute ? 0 : l.vol, ctx.currentTime, 0.01);
+    master.gain.setTargetAtTime(state.master, ctx.currentTime, 0.01);
+  }
+  function freqFor(n) {
+    let f = state.f0 * n;
+    if (state.snap) { const m = Math.round(69 + 12 * Math.log2(f / 440)); f = 440 * Math.pow(2, (m - 69) / 12); }
+    return f;
+  }
+  function noteLabel(f) {
+    const m = 69 + 12 * Math.log2(f / 440), r = Math.round(m), c = Math.round((m - r) * 100);
+    const name = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+    return name + (c ? (c > 0 ? ' +' : ' −') + Math.abs(c) + '¢' : '') + ' · ' + Math.round(f) + ' Hz';
+  }
+
+  // One click: triangle tone (+ octave sine on the accent) and a band-passed noise tick.
+  // Tails that run past the end of the buffer wrap to the start, so the loop is seamless.
+  function addHit(out, start, sr, f, accent) {
+    const N = out.length;
+    const peak = accent ? 0.85 : 0.5, dec = accent ? 0.18 : 0.09;
+    const att = Math.max(1, Math.round(0.002 * sr));
+    const env = (i, pk, d) => {
+      if (i < att) return 1e-4 * Math.pow(pk / 1e-4, i / att);
+      const t = (i - att) / ((d - 0.002) * sr);
+      return t >= 1 ? 0 : pk * Math.pow(1e-4 / pk, t);
+    };
+    // noise tick: RBJ band-pass, like a BiquadFilterNode of type "bandpass"
+    const fc = Math.min(9000, f * 4, sr * 0.45), Q = 1.5, w0 = 2 * Math.PI * fc / sr, al = Math.sin(w0) / (2 * Q), a0 = 1 + al;
+    const b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w0) / a0, a2 = (1 - al) / a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    const nLen = Math.round(0.04 * sr), nPk = accent ? 0.6 : 0.35, nDec = 0.025 * sr;
+    const len = Math.min(N, Math.ceil((dec + 0.02) * sr));
+    const inc = f / sr, inc2 = 2 * f / sr;
+    let ph = 0, ph2 = 0;
+    for (let i = 0; i < len; i++) {
+      const tri = ph < 0.25 ? 4 * ph : ph < 0.75 ? 2 - 4 * ph : 4 * ph - 4;
+      let v = tri * env(i, peak, dec);
+      if (accent && i < 0.09 * sr) v += Math.sin(2 * Math.PI * ph2) * env(i, 0.35, 0.07);
+      if (i < nLen) {
+        const x = (Math.random() * 2 - 1) * (1 - i / nLen);
+        const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        v += y * nPk * Math.pow(1e-4 / nPk, Math.min(1, i / nDec));
+      }
+      out[(start + i) % N] += v;
+      ph += inc; if (ph >= 1) ph -= 1;
+      ph2 += inc2; if (ph2 >= 1) ph2 -= 1;
+    }
+  }
+  function renderLayer(n, sr, frames) {
+    const out = new Float32Array(frames), f = freqFor(n);
+    for (let k = 0; k < n; k++) addHit(out, Math.round(k * frames / n), sr, f, k === 0);
+    return out;
+  }
+  function bufferFor(l, frames) {
+    const key = l.n + '|' + freqFor(l.n).toFixed(3) + '|' + frames;
+    let b = bufCache.get(key);
+    if (!b) {
+      b = ctx.createBuffer(1, frames, ctx.sampleRate);
+      b.getChannelData(0).set(renderLayer(l.n, ctx.sampleRate, frames));
+      bufCache.set(key, b);
+    }
+    return { b, key };
+  }
+
+  const FADE = 0.008;
+  function startVoice(l, buf, when, offset, fade) {
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const g = ctx.createGain();
+    if (fade) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + FADE); }
+    src.connect(g); g.connect(gainFor(l));
+    src.start(when, mod(offset, buf.duration));
+    return { src, g };
+  }
+  function stopVoice(v, when) {
+    try {
+      v.g.gain.cancelScheduledValues(when);
+      v.g.gain.setValueAtTime(1, when);
+      v.g.gain.linearRampToValueAtTime(0, when + FADE);
+      v.src.stop(when + FADE + 0.01);
+    } catch (e) { try { v.src.stop(); } catch (e2) {} }
+  }
+
+  // Bring the running loops in line with the settings, keeping the current position in the cycle.
+  let syncTimer = null;
+  function sync() {
+    updateMediaSession();
+    if (!playing || syncTimer) return;
+    syncTimer = setTimeout(() => { syncTimer = null; doSync(); }, 16);
+  }
+  function doSync() {
+    if (!playing) return;
+    applyGains();
+    const when = ctx.currentTime + 0.04;
+    const frames = Math.max(1, Math.round(cycleDur() * ctx.sampleRate));
+    if (frames !== curFrames) {
+      const frac = mod(phaseAt(when), 1), newLen = frames / ctx.sampleRate;
+      anchor = when - frac * newLen; loopLen = newLen; curFrames = frames;
+      for (const v of voices.values()) stopVoice(v, when);
+      voices.clear(); bufCache.clear();
+    }
+    const offset = mod(when - anchor, loopLen);
+    for (const [id, v] of voices) if (!state.layers.some(l => l.id === id)) { stopVoice(v, when); voices.delete(id); }
+    for (const l of state.layers) {
+      const v = voices.get(l.id), { b, key } = bufferFor(l, frames);
+      if (v && v.key === key) continue;
+      if (v) stopVoice(v, when);
+      const nv = startVoice(l, b, when, offset, true); nv.key = key; voices.set(l.id, nv);
+    }
+  }
+
+  // ---------- keep-alive & lock screen ----------
+  function silentWavURL() {
+    const sr = 8000, n = sr / 2, buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true);
+    d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true);
+    d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], {type: 'audio/wav'}));
+  }
+  function keepAliveStart() {
+    if (!state.bg) return;
+    try {
+      if (!keepAlive) {
+        keepAlive = new Audio(); keepAlive.loop = true; keepAlive.preload = 'auto';
+        keepAlive.setAttribute('playsinline', ''); keepAlive.src = silentWavURL();
+        // paused from outside (Control Center, headphones, a phone call): treat it as stop
+        keepAlive.addEventListener('pause', () => { if (!keepAliveOwnPause && playing) stop(); keepAliveOwnPause = false; });
+      }
+      const p = keepAlive.play(); if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  function keepAliveStop() {
+    if (keepAlive && !keepAlive.paused) { keepAliveOwnPause = true; keepAlive.pause(); }
+  }
+  function updateMediaSession() {
+    const ms = navigator.mediaSession; if (!ms) return;
+    try {
+      ms.metadata = new MediaMetadata({
+        title: 'Polygon Metronome',
+        artist: state.layers.map(l => l.n).join(' : ') + ' · ' + state.bpm + ' BPM',
+        album: 'ours-blanc',
+        artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }]
+      });
+      ms.playbackState = playing ? 'playing' : 'paused';
+    } catch (e) {}
+  }
+  try {
+    const ms = navigator.mediaSession;
+    if (ms) {
+      ms.setActionHandler('play', () => { if (!playing) start(); });
+      ms.setActionHandler('pause', () => { if (playing) stop(); });
+      try { ms.setActionHandler('stop', () => { if (playing) stop(); }); } catch (e) {}
+    }
+  } catch (e) {}
+
+  // ---------- transport ----------
+  function start() {
+    ensureAudio();
+    keepAliveStart();               // must run inside the tap, before any await
+    const go = () => {
+      if (playing) return;
+      applyGains();
+      const frames = Math.max(1, Math.round(cycleDur() * ctx.sampleRate));
+      curFrames = frames; loopLen = frames / ctx.sampleRate;
+      anchor = ctx.currentTime + 0.06;
+      playing = true;
+      for (const l of state.layers) {
+        const { b, key } = bufferFor(l, frames);
+        const v = startVoice(l, b, anchor, 0, false); v.key = key; voices.set(l.id, v);
+      }
+      requestWake(); setPlayIcon(); updateMediaSession(); updateStatus();
+    };
+    if (ctx.state === 'running') go();
+    else ctx.resume().then(go, go);
+  }
+  function stop() {
+    playing = false;
+    clearTimeout(syncTimer); syncTimer = null;
+    const t = ctx ? ctx.currentTime : 0;
+    for (const v of voices.values()) stopVoice(v, t);
+    voices.clear();
+    keepAliveStop();
+    try { wake?.release(); } catch (e) {} wake = null;
+    setPlayIcon(); updateMediaSession(); updateStatus();
+  }
+  async function requestWake() {
+    try { if (document.visibilityState === 'visible') wake = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  }
+  // Coming back after the screen was locked, another app was used, or a call came in.
+  // The loops keep their place in the cycle, so resuming the context is all that is needed.
+  function recover() {
+    if (!ctx || !playing) return;
+    if (state.bg) keepAliveStart();
+    if (ctx.state !== 'running') {
+      ctx.resume().then(updateStatus, updateStatus);
+      setTimeout(updateStatus, 400);
+    }
+    updateStatus();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (playing && !state.bg) stop();
+    } else if (playing) { recover(); requestWake(); }
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted && playing) recover(); });
+  window.addEventListener('focus', () => { if (playing) recover(); });
+
+  // ---------- UI ----------
+  const $ = (id) => document.getElementById(id);
+  const playBtn = $('play'), playIcon = $('playIcon');
+  function setPlayIcon() {
+    playIcon.innerHTML = playing ? '<rect x="5" y="5" width="14" height="14"/>' : '<path d="M7 4l14 8-14 8z"/>';
+    playBtn.setAttribute('aria-label', playing ? '停止' : '再生');
+  }
+  playBtn.addEventListener('click', () => playing ? stop() : start());
+  // shown when the sound was cut off (e.g. by a phone call) and iOS needs a tap to resume
+  function updateStatus() {
+    const stuck = playing && ctx && ctx.state !== 'running' && document.visibilityState === 'visible';
+    $('resume').hidden = !stuck;
+  }
+  $('resume').addEventListener('click', () => { if (!ctx) return; ctx.resume().then(updateStatus, updateStatus); if (state.bg) keepAliveStart(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !/INPUT|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); playing ? stop() : start(); }
+  });
+
+  function setBpm(v) {
+    state.bpm = Math.max(20, Math.min(300, Math.round(v)));
+    $('bpm').value = state.bpm; $('bpmVal').textContent = state.bpm;
+    sync(); save();
+  }
+  $('bpm').addEventListener('input', (e) => setBpm(+e.target.value));
+  $('bpmDown').addEventListener('click', () => setBpm(state.bpm - 1));
+  $('bpmUp').addEventListener('click', () => setBpm(state.bpm + 1));
+  let taps = [];
+  $('tap').addEventListener('click', () => {
+    const t = performance.now();
+    taps = taps.filter(x => t - x < 2500); taps.push(t);
+    if (taps.length >= 2) {
+      const iv = []; for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i - 1]);
+      const avg = iv.slice(-4).reduce((a, b) => a + b, 0) / Math.min(4, iv.length);
+      setBpm(60000 / avg);
+    }
+  });
+
+  function shapePoints(n, cx, cy, r) {
+    const pts = [];
+    for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + 2 * Math.PI * k / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return pts;
+  }
+  function shapeSVG(n) {
+    let body;
+    if (n === 1) body = '<circle cx="22" cy="22" r="16"/>';
+    else if (n === 2) body = '<line x1="22" y1="6" x2="22" y2="38"/><circle cx="22" cy="6" r="2.5" class="v"/><circle cx="22" cy="38" r="2.5" class="v"/>';
+    else body = '<polygon points="' + shapePoints(n, 22, 23, 17).map(p => p.map(v => v.toFixed(1)).join(',')).join(' ') + '"/>';
+    return `<svg class="shape" viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="var(--c)" stroke-width="3" stroke-linejoin="round">${body}</g></svg>`;
+  }
+
+  function renderPresets() {
+    $('presets').innerHTML = PRESETS.map((p, i) => `<button class="chip" data-i="${i}">${p.label}</button>`).join('');
+    $('presets').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const p = PRESETS[+b.dataset.i];
+      state.layers = p.ns.map(mk); state.ref = state.layers[0].id;
+      applyGains(); renderLayers(); sync(); save();
+    };
+  }
+
+  function renderLayers() {
+    const box = $('layers');
+    box.innerHTML = state.layers.map(l => `
+      <div class="layer${l.mute ? ' muted' : ''}" data-id="${l.id}" style="--c: var(--n${l.n})">
+        ${shapeSVG(l.n)}
+        <div class="lmid">
+          <div class="ltop">
+            <div class="nstep">
+              <button class="sq" data-act="dn" aria-label="連符を減らす">−</button>
+              <span class="nval">${NAMES[l.n]}</span>
+              <button class="sq" data-act="up" aria-label="連符を増やす">+</button>
+            </div>
+            <span class="pitch">${noteLabel(freqFor(l.n))}</span>
+          </div>
+          <label class="lvol"><span>VOL</span><input type="range" min="0" max="1" step="0.01" value="${l.vol}" data-act="vol" id="vol-${l.id}" aria-label="${NAMES[l.n]}の音量"></label>
+        </div>
+        <div class="lact">
+          <button class="tog" data-act="ref" aria-pressed="${l.id === state.ref}" title="テンポ(BPM)の基準にする">基準</button>
+          <button class="tog" data-act="mute" aria-pressed="${l.mute}">ミュート</button>
+          <button class="lockbtn" data-act="pro-sub" title="Pro 版の機能">細分 🔒</button>
+          <button class="lockbtn" data-act="pro-midi" title="Pro 版の機能">MIDI 🔒</button>
+          ${state.layers.length > 1 ? '<button class="del" data-act="del">削除</button>' : ''}
+        </div>
+      </div>`).join('');
+    $('add').textContent = state.layers.length >= MAX_LAYERS ? '＋ 7個以上の連符は Pro（最大10）🔒' : '＋ レイヤーを追加';
+    $('refLabel').textContent = '基準 ' + NAMES[refLayer().n];
+    sizeTimeline();
+  }
+  $('layers').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const row = b.closest('.layer'), l = state.layers.find(x => x.id === +row.dataset.id);
+    const act = b.dataset.act;
+    if (act === 'pro-sub') { upsell('拍の細分（拍の間の好きな位置に音を追加）'); return; }
+    if (act === 'pro-midi') { upsell('連符ごとの MIDI OUT とコードパッド'); return; }
+    if (act === 'up' || act === 'dn') {
+      l.n = Math.max(1, Math.min(12, l.n + (act === 'up' ? 1 : -1)));
+    } else if (act === 'mute') { l.mute = !l.mute; applyGains(); }
+    else if (act === 'ref') { state.ref = l.id; }
+    else if (act === 'del') {
+      state.layers = state.layers.filter(x => x !== l);
+      const g = layerGain.get(l.id); if (g) { g.gain.value = 0; layerGain.delete(l.id); }
+      if (state.ref === l.id) state.ref = state.layers[0].id;
+    }
+    renderLayers(); sync(); save();
+  });
+  $('layers').addEventListener('input', (e) => {
+    if (e.target.dataset.act !== 'vol') return;
+    const l = state.layers.find(x => x.id === +e.target.closest('.layer').dataset.id);
+    l.vol = +e.target.value; applyGains(); save();
+  });
+  $('add').addEventListener('click', () => {
+    if (state.layers.length >= MAX_LAYERS) { upsell('7個以上の連符（最大10）'); return; }
+    const used = new Set(state.layers.map(l => l.n));
+    let n = [3, 4, 5, 2, 7, 6, 1, 8, 9, 10, 11, 12].find(x => !used.has(x)) || 3;
+    state.layers.push(mk(n)); applyGains(); renderLayers(); sync(); save();
+  });
+  $('f0').value = String(state.f0);
+  if ($('f0').value === '') { state.f0 = 220; $('f0').value = '220'; }
+  $('f0').addEventListener('change', (e) => { state.f0 = +e.target.value; renderLayers(); sync(); save(); });
+  $('snap').checked = state.snap;
+  $('snap').addEventListener('change', (e) => { state.snap = e.target.checked; renderLayers(); sync(); save(); });
+  $('bg').checked = state.bg;
+  $('bg').addEventListener('change', (e) => { state.bg = e.target.checked; if (playing) { if (state.bg) keepAliveStart(); else keepAliveStop(); } save(); });
+  $('master').value = state.master;
+  $('master').addEventListener('input', (e) => { state.master = +e.target.value; applyGains(); save(); });
+
+  // ---------- Pro teaser ----------
+  let toastT;
+  function upsell(feature) {
+    $('toastText').textContent = feature + ' は Pro 版（$9.99・Mac / Windows・VST3 / AU）で使えます。';
+    $('toast').hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 6000);
+  }
+  $('sets').innerHTML = Array.from({length: 8}, (_, i) => `<button class="setpad${i === 0 ? ' on' : ''}" data-i="${i}" aria-label="SET ${i + 1}${i ? '（Pro）' : ''}">${i ? '🔒' : 'SET 1'}</button>`).join('');
+  $('sets').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && +b.dataset.i > 0) upsell('連符のセット（最大8個・繰り返し回数・パッドで切り替え）'); });
+
+  // ---------- drawing ----------
+  const dial = $('dial'), dctx = dial.getContext('2d');
+  const tl = $('timeline'), tctx = tl.getContext('2d');
+  const css = () => getComputedStyle(document.documentElement);
+  let DPR = 1;
+  function sizeCanvas(c) {
+    DPR = Math.min(3, window.devicePixelRatio || 1);
+    const r = c.getBoundingClientRect();
+    c.width = Math.max(1, Math.round(r.width * DPR)); c.height = Math.max(1, Math.round(r.height * DPR));
+  }
+  function sizeTimeline() {
+    tl.style.height = (state.layers.length * 22 + 8) + 'px';
+    sizeCanvas(tl);
+  }
+  new ResizeObserver(() => { sizeCanvas(dial); sizeTimeline(); }).observe(dial);
+  // clicking a beat or an edge of a shape: those edits are Pro features
+  dial.addEventListener('click', (e) => {
+    const r = dial.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const W = r.width, H = r.height, cx = W / 2, cy = H / 2, L = state.layers.length;
+    const Rmax = Math.min(W, H) * 0.45, Rmin = Math.min(W, H) * (L > 3 ? 0.13 : 0.18);
+    for (let i = 0; i < L; i++) {
+      const n = state.layers[i].n, rad = L === 1 ? Rmax : Rmax - i * (Rmax - Rmin) / (L - 1);
+      const pts = shapePoints(n, cx, cy, rad);
+      if (pts.some(p => Math.hypot(p[0] - x, p[1] - y) < 14)) { upsell('鳴らない拍の設定'); return; }
+      for (let k = 0; k < n && n > 2; k++) {
+        const a = pts[k], b = pts[(k + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1];
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+        if (t > 0.05 && t < 0.95 && Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) < 10) { upsell('拍の間に音を追加（細分）'); return; }
+      }
+    }
+  });
+
+  function hexA(hex, a) {
+    hex = hex.trim();
+    const v = parseInt(hex.slice(1), 16);
+    return `rgba(${v >> 16 & 255},${v >> 8 & 255},${v & 255},${a})`;
+  }
+  function pointOnShape(pts, n, cx, cy, r, f) {
+    if (n === 1) { const a = -Math.PI / 2 + 2 * Math.PI * f; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+    const x = f * n, s = Math.floor(x) % n, t = x - Math.floor(x);
+    const a = pts[s], b = pts[(s + 1) % n];
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
+  function frame() {
+    const st = css();
+    const ink = st.getPropertyValue('--ink').trim(), muted = st.getPropertyValue('--muted').trim(),
+          line = st.getPropertyValue('--line').trim(), surf = st.getPropertyValue('--surface').trim();
+    const W = dial.width, H = dial.height, cx = W / 2, cy = H / 2;
+    dctx.clearRect(0, 0, W, H);
+
+    let T = 0, live = false;
+    if (playing && ctx) {
+      const vt = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+      T = phaseAt(vt); live = T >= 0 && ctx.state === 'running'; if (T < 0) T = 0;
+    }
+    const frac = T - Math.floor(T);
+    const L = state.layers.length;
+    const Rmax = Math.min(W, H) * 0.45, Rmin = Math.min(W, H) * (L > 3 ? 0.13 : 0.18);
+    const s = DPR;
+
+    // faint crosshair grid
+    dctx.strokeStyle = hexA(line, 0.9); dctx.lineWidth = 1 * s;
+    dctx.beginPath(); dctx.moveTo(cx, cy - Rmax - 8 * s); dctx.lineTo(cx, cy + Rmax + 8 * s); dctx.stroke();
+
+    state.layers.forEach((l, i) => {
+      const r = L === 1 ? Rmax : Rmax - i * (Rmax - Rmin) / (L - 1);
+      const col = st.getPropertyValue('--n' + l.n).trim();
+      const pts = shapePoints(l.n, cx, cy, r);
+      const x = frac * l.n, idx = Math.floor(x) % l.n;
+      const since = ((x - Math.floor(x)) / l.n) * loopLen;
+      const flash = live ? Math.max(0, 1 - since / 0.22) : 0;
+      const alpha = l.mute ? 0.25 : 1;
+      dctx.globalAlpha = alpha;
+
+      // shape
+      dctx.lineWidth = 2.2 * s; dctx.strokeStyle = hexA(col, 0.75); dctx.lineJoin = 'round';
+      dctx.beginPath();
+      if (l.n === 1) dctx.arc(cx, cy, r, 0, Math.PI * 2);
+      else { dctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < l.n; k++) dctx.lineTo(pts[k][0], pts[k][1]); dctx.closePath(); }
+      if (flash > 0 && l.n !== 2) { dctx.fillStyle = hexA(col, (idx === 0 ? 0.22 : 0.1) * flash); dctx.fill(); }
+      dctx.stroke();
+
+      // vertices
+      pts.forEach((p, k) => {
+        const hit = k === idx ? flash : 0;
+        const base = (k === 0 ? 6.5 : 4.5) * s;
+        const rad = base + hit * 7 * s;
+        dctx.beginPath(); dctx.arc(p[0], p[1], rad, 0, Math.PI * 2);
+        dctx.fillStyle = hit > 0 ? col : surf; dctx.fill();
+        dctx.lineWidth = (k === 0 ? 2.5 : 1.8) * s; dctx.strokeStyle = col; dctx.stroke();
+        if (k === 0 && hit === 0) { dctx.beginPath(); dctx.arc(p[0], p[1], 2.2 * s, 0, Math.PI * 2); dctx.fillStyle = col; dctx.fill(); }
+      });
+
+      // traveling dot
+      if (live) {
+        const q = pointOnShape(pts, l.n, cx, cy, r, frac);
+        dctx.beginPath(); dctx.arc(q[0], q[1], 3.6 * s, 0, Math.PI * 2);
+        dctx.fillStyle = ink; dctx.fill();
+      }
+      dctx.globalAlpha = 1;
+    });
+
+    // center readout
+    const ref = refLayer();
+    const beat = Math.floor(frac * ref.n) % ref.n + 1;
+    dctx.textAlign = 'center'; dctx.textBaseline = 'middle';
+    const fs = Math.max(18 * s, Rmin * 0.62);
+    dctx.font = `600 ${fs}px Jost, Futura, system-ui, sans-serif`;
+    dctx.fillStyle = live ? ink : muted;
+    dctx.fillText(live ? String(beat) : '—', cx, cy - fs * 0.12);
+    dctx.font = `500 ${Math.max(10 * s, fs * 0.26)}px "JetBrains Mono", ui-monospace, monospace`;
+    dctx.fillStyle = muted;
+    dctx.fillText(state.layers.map(l => l.n).join(' : '), cx, cy + fs * 0.52);
+
+    // timeline
+    const tw = tl.width, th = tl.height, pad = 10 * s, rowH = 22 * s;
+    tctx.clearRect(0, 0, tw, th);
+    tctx.strokeStyle = line; tctx.lineWidth = 1 * s;
+    tctx.strokeRect(pad, 0.5 * s, tw - 2 * pad, th - 1 * s);
+    state.layers.forEach((l, i) => {
+      const col = st.getPropertyValue('--n' + l.n).trim();
+      const y = 4 * s + i * rowH + rowH / 2;
+      tctx.globalAlpha = l.mute ? 0.25 : 1;
+      for (let k = 0; k < l.n; k++) {
+        const xk = pad + (tw - 2 * pad) * k / l.n;
+        const ph = frac - k / l.n;
+        const since = (ph >= 0 ? ph : ph + 1) * loopLen;
+        const fl = live ? Math.max(0, 1 - since / 0.22) : 0;
+        const w = (k === 0 ? 5 : 3) * s + fl * 4 * s, h = rowH * (k === 0 ? 0.72 : 0.5) + fl * 4 * s;
+        tctx.fillStyle = fl > 0 ? col : hexA(col, 0.55);
+        tctx.fillRect(xk - w / 2 + (k === 0 ? w / 2 : 0), y - h / 2, w, h);
+      }
+      tctx.globalAlpha = 1;
+    });
+    if (live) {
+      const px = pad + (tw - 2 * pad) * frac;
+      tctx.fillStyle = ink; tctx.fillRect(px - 1 * s, 0, 2 * s, th);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // test hook (used by the Playwright spec)
+  window.__metro = { get state() { return state; }, get playing() { return playing; }, get ctx() { return ctx; }, get voices() { return voices; }, get loopLen() { return loopLen; }, get keepAlive() { return keepAlive; }, start, stop, recover, freqFor, shapePoints, renderLayer, phaseAt };
+
+  setBpm(state.bpm);
+  renderPresets();
+  renderLayers();
+  sizeCanvas(dial);
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
+</body>
+</html>

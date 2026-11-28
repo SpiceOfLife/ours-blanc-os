@@ -1,0 +1,28 @@
+[Unit]
+Description=ours-blanc OS kiosk (cage + Chromium)
+After=systemd-user-sessions.service obos-tune.service
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+Type=simple
+User=musician
+PAMName=login
+WorkingDirectory=/home/musician
+ExecStart=/usr/bin/cage -d -- /opt/obos/bin/obos-session
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Restart=always
+RestartSec=1
+# The UI must never be the reason audio glitches: keep it at normal priority.
+Nice=0
+
+[Install]
+WantedBy=graphical.target

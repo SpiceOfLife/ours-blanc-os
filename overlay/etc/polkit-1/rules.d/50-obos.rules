@@ -1,0 +1,20 @@
+// The musician may power off / reboot and manage Wi-Fi from the launcher.
+polkit.addRule(function (action, subject) {
+  if (subject.user === "musician" &&
+      (action.id === "org.freedesktop.login1.power-off" ||
+       action.id === "org.freedesktop.login1.power-off-multiple-sessions" ||
+       action.id === "org.freedesktop.login1.reboot" ||
+       action.id === "org.freedesktop.login1.reboot-multiple-sessions" ||
+       action.id === "org.freedesktop.login1.set-reboot-to-firmware-setup")) {
+    return polkit.Result.YES;
+  }
+});
+
+// ...and start the installer (the launcher asks twice before doing this).
+polkit.addRule(function (action, subject) {
+  if (subject.user === "musician" && action.id === "org.freedesktop.systemd1.manage-units" &&
+      /^obos-install@[a-z0-9]+\.service$/.test(action.lookup("unit") || "") &&
+      action.lookup("verb") === "start") {
+    return polkit.Result.YES;
+  }
+});

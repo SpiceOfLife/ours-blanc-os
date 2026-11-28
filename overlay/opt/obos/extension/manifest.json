@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ours-blanc OS Home",
+  "version": "1.0",
+  "description": "Home button and Windows-key shortcut back to the ours-blanc OS launcher.",
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/*", "https://*.ours-blanc.app/*", "https://ours-blanc.app/*"],
+    "exclude_matches": ["http://127.0.0.1:8080/*"],
+    "js": ["home.js"],
+    "run_at": "document_idle"
+  }]
+}

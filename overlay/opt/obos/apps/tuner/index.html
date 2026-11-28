@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>クロマチックチューナー（無料・オンライン）ギター・ベース・ウクレレ・バイオリン｜ours-blanc</title>
+<meta name="description" content="ブラウザで使えるクロマチックチューナー。マイクで音を拾い、音名とズレ（cent）を針で表示。ギター・ベース・ウクレレ・バイオリンのプリセットと基準音（A4=415〜466Hz）調整付き。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ours-blanc">
+<meta property="og:title" content="クロマチックチューナー">
+<meta property="og:description" content="ブラウザで使えるクロマチックチューナー。マイクで音を拾い、音名とズレ（cent）を針で表示。ギター・ベース・ウクレレ・バイオリンのプリセットと基準音（A4=415〜466Hz）調整付き。">
+<meta property="og:image" content="https://tuner.ours-blanc.app/og.png">
+<meta property="og:url" content="https://tuner.ours-blanc.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://tuner.ours-blanc.app/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#121316">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121316;
+    --bg-edge:#0c0d0f;
+    --panel:#1b1d21;
+    --panel-raised:#232529;
+    --line:#33363b;
+    --line-soft:#2a2c31;
+    --text:#ece9e2;
+    --text-dim:#8b8f96;
+    --text-faint:#5b5e64;
+    --accent:#52d6cf;
+    --accent-dim:#2c5f5c;
+    --good:#4fce85;
+    --good-dim:#1f3a2c;
+    --warn:#eaa53d;
+    --warn-dim:#413018;
+    --bad:#e2635a;
+    --bad-dim:#3d211f;
+    --needle: var(--text-dim);
+    --shadow: 0 30px 60px -30px rgba(0,0,0,0.65);
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    background:
+      radial-gradient(120% 90% at 50% -10%, #1a1c20 0%, var(--bg) 45%, var(--bg-edge) 100%);
+    color:var(--text);
+    font-family:'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    padding-inline:20px;
+    padding-block:40px;
+    min-height:100vh;
+  }
+
+  .page{
+    max-width:480px;
+    margin-inline:auto;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+
+  .eyebrow{
+    margin:0;
+    text-align:center;
+    font-size:12px;
+    letter-spacing:0.22em;
+    color:var(--text-faint);
+    font-weight:600;
+    text-transform:uppercase;
+  }
+
+  .panel{
+    background:linear-gradient(180deg, var(--panel-raised), var(--panel));
+    border:1px solid var(--line);
+    border-radius:22px;
+    padding:26px 24px 22px;
+    box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,0.04);
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+
+  .panel-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+
+  .brand{
+    font-family:'IBM Plex Mono', ui-monospace, monospace;
+    font-size:12px;
+    letter-spacing:0.14em;
+    color:var(--accent);
+    font-weight:600;
+  }
+
+  .ref-pitch{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--bg-edge);
+    border:1px solid var(--line-soft);
+    border-radius:999px;
+    padding:4px 6px 4px 12px;
+  }
+
+  .ref-label{
+    font-size:11px;
+    color:var(--text-faint);
+    letter-spacing:0.06em;
+  }
+
+  .ref-value{
+    font-family:'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:12.5px;
+    color:var(--text-dim);
+    min-width:92px;
+    text-align:center;
+  }
+
+  .ref-btn{
+    width:24px;
+    height:24px;
+    border-radius:50%;
+    border:1px solid var(--line-soft);
+    background:var(--panel-raised);
+    color:var(--text-dim);
+    font-size:15px;
+    line-height:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+  }
+  .ref-btn:hover{ color:var(--text); border-color:var(--accent-dim); }
+  .ref-btn:active{ transform:scale(0.92); }
+
+  .gauge-wrap{
+    display:flex;
+    justify-content:center;
+  }
+
+  .gauge{ width:100%; max-width:340px; display:block; overflow:visible; }
+
+  .tick{ stroke:var(--line); stroke-width:2; }
+  .tick.major{ stroke:var(--text-faint); stroke-width:2.5; }
+  .tick-label{
+    font-family:'IBM Plex Mono', ui-monospace, monospace;
+    font-size:11px;
+    fill:var(--text-faint);
+    text-anchor:middle;
+  }
+  .arc{ fill:none; stroke:var(--line-soft); stroke-width:3; }
+  .arc-good{ fill:none; stroke:var(--good-dim); stroke-width:3; }
+
+  .needle{
+    stroke:var(--needle);
+    stroke-width:3.5;
+    stroke-linecap:round;
+    transform-origin:150px 126px;
+    transition:transform 0.12s cubic-bezier(.2,.6,.2,1), stroke 0.15s ease;
+  }
+  .needle-hub{ fill:var(--panel-raised); stroke:var(--line); stroke-width:2; }
+
+  .note-display{
+    text-align:center;
+    margin-top:-10px;
+  }
+
+  .note-letter{
+    font-family:'Big Shoulders Display', ui-sans-serif, sans-serif;
+    font-weight:800;
+    font-size:72px;
+    line-height:0.82;
+    letter-spacing:0.01em;
+    color:var(--text);
+    transition:color 0.15s ease;
+  }
+  .note-letter.idle{
+    font-family:'IBM Plex Sans', ui-sans-serif, sans-serif;
+    font-weight:400;
+    font-size:34px;
+    color:var(--text-faint);
+  }
+  .note-octave{
+    font-family:'IBM Plex Mono', ui-monospace, monospace;
+    font-size:13px;
+    color:var(--text-faint);
+    margin-top:2px;
+  }
+
+  .readout-row{
+    display:flex;
+    gap:10px;
+  }
+
+  .readout{
+    flex:1;
+    background:var(--bg-edge);
+    border:1px solid var(--line-soft);
+    border-radius:12px;
+    padding:10px 14px;
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+  }
+  .readout-label{
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--text-faint);
+  }
+  .readout-value{
+    font-family:'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric:tabular-nums;
+    font-size:18px;
+    color:var(--text);
+  }
+
+  .status-pill{
+    align-self:center;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:7px 16px;
+    border-radius:999px;
+    font-size:13px;
+    font-weight:500;
+    background:var(--panel-raised);
+    border:1px solid var(--line-soft);
+    color:var(--text-dim);
+    transition:background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .status-dot{
+    width:7px; height:7px; border-radius:50%;
+    background:var(--text-faint);
+    transition:background 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .mic-button{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:9px;
+    padding:13px 20px;
+    border-radius:14px;
+    border:1px solid var(--accent-dim);
+    background:linear-gradient(180deg, rgba(82,214,207,0.14), rgba(82,214,207,0.05));
+    color:var(--accent);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14.5px;
+    font-weight:600;
+    letter-spacing:0.01em;
+    cursor:pointer;
+  }
+  .mic-button:hover{ background:linear-gradient(180deg, rgba(82,214,207,0.2), rgba(82,214,207,0.08)); }
+  .mic-button:active{ transform:translateY(1px); }
+  .mic-button.on{
+    color:var(--bad);
+    border-color:var(--bad);
+    background:linear-gradient(180deg, rgba(226,99,90,0.14), rgba(226,99,90,0.05));
+  }
+  .mic-button.on:hover{ background:linear-gradient(180deg, rgba(226,99,90,0.2), rgba(226,99,90,0.08)); }
+  .mic-icon{ width:17px; height:17px; flex:none; }
+
+  .error-msg{
+    display:none;
+    font-size:12.5px;
+    color:var(--bad);
+    text-align:center;
+    line-height:1.5;
+  }
+  .error-msg.show{ display:block; }
+  .error-link{
+    color:var(--accent);
+    font-weight:600;
+    text-decoration:underline;
+    text-underline-offset:2px;
+  }
+  .error-link:hover{ color:var(--text); }
+
+  .preset-row{
+    display:flex;
+    gap:7px;
+    flex-wrap:wrap;
+    justify-content:center;
+    padding-top:4px;
+    border-top:1px solid var(--line-soft);
+  }
+
+  .preset-chip{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:12.5px;
+    font-weight:500;
+    color:var(--text-dim);
+    background:transparent;
+    border:1px solid var(--line-soft);
+    border-radius:999px;
+    padding:6px 13px;
+    cursor:pointer;
+  }
+  .preset-chip:hover{ border-color:var(--line); color:var(--text); }
+  .preset-chip.active{
+    color:var(--bg);
+    background:var(--accent);
+    border-color:var(--accent);
+    font-weight:600;
+  }
+
+  .target-notes{
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+
+  .target-note{
+    font-family:'IBM Plex Mono', ui-monospace, monospace;
+    font-size:12.5px;
+    font-variant-numeric:tabular-nums;
+    color:var(--text-faint);
+    background:var(--bg-edge);
+    border:1px solid var(--line-soft);
+    border-radius:8px;
+    padding:5px 10px;
+    min-width:38px;
+    text-align:center;
+    transition:color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .target-note.match{
+    color:var(--good);
+    border-color:var(--good-dim);
+    background:rgba(79,206,133,0.1);
+  }
+
+  .tip{
+    text-align:center;
+    font-size:12.5px;
+    line-height:1.7;
+    color:var(--text-faint);
+    max-width:400px;
+    margin:0 auto;
+    padding-inline:8px;
+  }
+
+  button{ font:inherit; }
+  button:focus-visible, .preset-chip:focus-visible{
+    outline:2px solid var(--accent);
+    outline-offset:2px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .needle, .mic-button, .status-pill, .target-note{ transition:none; }
+  }
+
+  @media (max-width:420px){
+    .note-letter{ font-size:64px; }
+    .readout-value{ font-size:16px; }
+  }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","@id":"https://tuner.ours-blanc.app/#app","name":"クロマチックチューナー","alternateName":"TUNE·440 Chromatic Tuner","url":"https://tuner.ours-blanc.app/","description":"ブラウザで使えるクロマチックチューナー。マイクで音を拾い、音名とズレ（cent）を針で表示。ギター・ベース・ウクレレ・バイオリンのプリセットと基準音（A4=415〜466Hz）調整付き。","image":"https://tuner.ours-blanc.app/og.png","inLanguage":"ja","applicationCategory":"MultimediaApplication","operatingSystem":"Web ブラウザ（iPhone / iPad / Android / Windows / macOS）","browserRequirements":"Requires JavaScript. Requires HTML5.","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"featureList":["マイクで音名とズレ（セント）を表示","ギター・ベース・ウクレレ・バイオリンの開放弦ガイド","基準音 415〜466 Hz"],"publisher":{"@type":"Organization","@id":"https://ours-blanc.app/#org","name":"ours-blanc","url":"https://ours-blanc.app/","logo":"https://ours-blanc.app/og.png"},"author":{"@type":"Person","@id":"https://yusuke-omura.pages.dev/#person","name":"大村優介","alternateName":"Yusuke Omura","url":"https://yusuke-omura.pages.dev/","jobTitle":"ジャズピアニスト・作編曲家・ソフトウェアエンジニア","sameAs":["https://www.youtube.com/@yusukemusic0726","https://www.instagram.com/___yusukeomura___/","https://github.com/SpiceOfLife"]}}</script>
+</head>
+<body>
+<div class="page">
+  <h1 class="eyebrow">クロマチックチューナー &middot; マイク入力対応</h1>
+
+  <div class="panel">
+    <div class="panel-top">
+      <div class="brand">TUNE&middot;440</div>
+      <div class="ref-pitch">
+        <span class="ref-label">基準音</span>
+        <button class="ref-btn" id="a4-down" aria-label="基準音を下げる" type="button">−</button>
+        <span class="ref-value" id="a4-value">A4 = 440 Hz</span>
+        <button class="ref-btn" id="a4-up" aria-label="基準音を上げる" type="button">+</button>
+      </div>
+    </div>
+
+    <div class="gauge-wrap">
+      <svg class="gauge" viewBox="0 0 300 140" id="gauge" aria-hidden="true"></svg>
+    </div>
+    <div class="note-display">
+      <div class="note-letter idle" id="note-letter">♪</div>
+      <div class="note-octave" id="note-octave">音を鳴らしてください</div>
+    </div>
+
+    <div class="readout-row">
+      <div class="readout">
+        <span class="readout-label">周波数</span>
+        <span class="readout-value" id="freq-value">&mdash; Hz</span>
+      </div>
+      <div class="readout">
+        <span class="readout-label">ズレ幅</span>
+        <span class="readout-value" id="cents-value">&mdash; cent</span>
+      </div>
+    </div>
+
+    <div class="status-pill" id="status-pill">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">待機中</span>
+    </div>
+
+    <button class="mic-button" id="mic-button" type="button">
+      <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <line x1="12" y1="19" x2="12" y2="22"></line>
+      </svg>
+      <span id="mic-button-label">マイクを開始</span>
+    </button>
+
+    <div class="error-msg" id="error-msg"></div>
+
+    <div class="preset-row" id="preset-row"></div>
+    <div class="target-notes" id="target-notes"></div>
+  </div>
+
+  <p class="tip">静かな場所で楽器の単音をマイクに向けて鳴らしてください。針が中央で緑色に点灯すれば音程が合っています。初回はブラウザからマイクの使用許可を求められます。</p>
+  <p class="tip" style="margin-top:-10px">クロマチックチューナーは <a href="https://ours-blanc.app/" style="color:var(--accent)">ours-blanc</a> のアプリです。音声は端末の外に送信されません。</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var NOTE_NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+
+  var PRESETS = {
+    guitar:  { label:"ギター",     notes:["E2","A2","D3","G3","B3","E4"] },
+    bass:    { label:"ベース",     notes:["E1","A1","D2","G2"] },
+    ukulele: { label:"ウクレレ",   notes:["G4","C4","E4","A4"] },
+    violin:  { label:"バイオリン", notes:["G3","D4","A4","E5"] }
+  };
+  var presetOrder = ["guitar","bass","ukulele","violin"];
+  var currentPreset = "guitar";
+
+  var a4 = 440;
+  var running = false;
+  var audioCtx = null, analyser = null, source = null, stream = null, rafId = null;
+  var dataBuffer = null;
+  var smoothedCents = 0, smoothedFreq = 0, hasSignal = false;
+
+  // ---------- DOM refs ----------
+  var $ = function(id){ return document.getElementById(id); };
+  var a4Value = $("a4-value"), a4Up = $("a4-up"), a4Down = $("a4-down");
+  var noteLetter = $("note-letter"), noteOctave = $("note-octave");
+  var freqValue = $("freq-value"), centsValue = $("cents-value");
+  var statusPill = $("status-pill"), statusDot = $("status-dot"), statusText = $("status-text");
+  var micButton = $("mic-button"), micButtonLabel = $("mic-button-label");
+  var errorMsg = $("error-msg");
+  var presetRow = $("preset-row"), targetNotes = $("target-notes");
+
+  // ---------- Gauge (SVG) ----------
+  var CX = 150, CY = 126, R_OUTER = 118, R_TICK_IN = 104, R_LABEL = 90, SWEEP = 55;
+  var svgNS = "http://www.w3.org/2000/svg";
+  var gauge = $("gauge");
+  var needleEl, needleHub;
+
+  function polar(cx, cy, r, angleDeg){
+    var rad = (angleDeg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function angleForCents(c){
+    var clamped = Math.max(-50, Math.min(50, c));
+    return (clamped / 50) * SWEEP;
+  }
+
+  function buildGauge(){
+    var start = polar(CX, CY, R_OUTER, -SWEEP);
+    var end = polar(CX, CY, R_OUTER, SWEEP);
+    var arc = document.createElementNS(svgNS, "path");
+    arc.setAttribute("class", "arc");
+    arc.setAttribute("d", "M " + start.x.toFixed(2) + " " + start.y.toFixed(2) +
+      " A " + R_OUTER + " " + R_OUTER + " 0 0 1 " + end.x.toFixed(2) + " " + end.y.toFixed(2));
+    gauge.appendChild(arc);
+
+    var goodStart = polar(CX, CY, R_OUTER, -8);
+    var goodEnd = polar(CX, CY, R_OUTER, 8);
+    var goodArc = document.createElementNS(svgNS, "path");
+    goodArc.setAttribute("class", "arc-good");
+    goodArc.setAttribute("d", "M " + goodStart.x.toFixed(2) + " " + goodStart.y.toFixed(2) +
+      " A " + R_OUTER + " " + R_OUTER + " 0 0 1 " + goodEnd.x.toFixed(2) + " " + goodEnd.y.toFixed(2));
+    gauge.appendChild(goodArc);
+
+    var ticks = [-50, -25, 0, 25, 50];
+    ticks.forEach(function(c){
+      var ang = angleForCents(c);
+      var p1 = polar(CX, CY, R_TICK_IN, ang);
+      var p2 = polar(CX, CY, R_OUTER, ang);
+      var line = document.createElementNS(svgNS, "line");
+      line.setAttribute("class", "tick" + (c === 0 ? " major" : ""));
+      line.setAttribute("x1", p1.x.toFixed(2)); line.setAttribute("y1", p1.y.toFixed(2));
+      line.setAttribute("x2", p2.x.toFixed(2)); line.setAttribute("y2", p2.y.toFixed(2));
+      gauge.appendChild(line);
+
+      var lp = polar(CX, CY, R_LABEL, ang);
+      var text = document.createElementNS(svgNS, "text");
+      text.setAttribute("class", "tick-label");
+      text.setAttribute("x", lp.x.toFixed(2));
+      text.setAttribute("y", (lp.y + 4).toFixed(2));
+      text.textContent = (c > 0 ? "+" : "") + c;
+      gauge.appendChild(text);
+    });
+
+    needleEl = document.createElementNS(svgNS, "line");
+    needleEl.setAttribute("class", "needle");
+    needleEl.setAttribute("x1", CX); needleEl.setAttribute("y1", CY);
+    needleEl.setAttribute("x2", CX); needleEl.setAttribute("y2", CY - (R_OUTER - 14));
+    gauge.appendChild(needleEl);
+
+    needleHub = document.createElementNS(svgNS, "circle");
+    needleHub.setAttribute("class", "needle-hub");
+    needleHub.setAttribute("cx", CX); needleHub.setAttribute("cy", CY); needleHub.setAttribute("r", 7);
+    gauge.appendChild(needleHub);
+  }
+
+  function setNeedle(cents, state){
+    var ang = angleForCents(cents);
+    needleEl.style.transform = "rotate(" + ang.toFixed(2) + "deg)";
+    var color = state === "good" ? "var(--good)" : state === "warn" ? "var(--warn)" : state === "bad" ? "var(--bad)" : "var(--needle)";
+    needleEl.style.stroke = color;
+  }
+
+  // ---------- Presets ----------
+  function renderPresetRow(){
+    presetOrder.forEach(function(key){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-chip" + (key === currentPreset ? " active" : "");
+      btn.textContent = PRESETS[key].label;
+      btn.dataset.instrument = key;
+      btn.addEventListener("click", function(){
+        currentPreset = key;
+        Array.prototype.forEach.call(presetRow.children, function(c){
+          c.classList.toggle("active", c.dataset.instrument === key);
+        });
+        renderTargetNotes();
+      });
+      presetRow.appendChild(btn);
+    });
+  }
+
+  function renderTargetNotes(){
+    targetNotes.innerHTML = "";
+    PRESETS[currentPreset].notes.forEach(function(n){
+      var el = document.createElement("span");
+      el.className = "target-note";
+      el.textContent = n;
+      el.dataset.note = n;
+      targetNotes.appendChild(el);
+    });
+  }
+
+  function highlightMatch(noteName){
+    Array.prototype.forEach.call(targetNotes.children, function(c){
+      c.classList.toggle("match", c.dataset.note === noteName);
+    });
+  }
+
+  // ---------- A4 reference control ----------
+  function updateA4Display(){ a4Value.textContent = "A4 = " + a4 + " Hz"; }
+  a4Up.addEventListener("click", function(){ a4 = Math.min(466, a4 + 1); updateA4Display(); });
+  a4Down.addEventListener("click", function(){ a4 = Math.max(415, a4 - 1); updateA4Display(); });
+
+  // ---------- Pitch math ----------
+  function frequencyFromNoteNumber(note){ return a4 * Math.pow(2, (note - 69) / 12); }
+
+  function noteNumberFromFrequency(freq){ return 12 * (Math.log(freq / a4) / Math.log(2)) + 69; }
+
+  function noteInfoFromFrequency(freq){
+    var noteNum = Math.round(noteNumberFromFrequency(freq));
+    var cents = Math.floor(1200 * (Math.log(freq / frequencyFromNoteNumber(noteNum)) / Math.log(2)));
+    var name = NOTE_NAMES[((noteNum % 12) + 12) % 12];
+    var octave = Math.floor(noteNum / 12) - 1;
+    return { name: name, octave: octave, cents: cents, fullName: name + octave };
+  }
+
+  // ACF2+ autocorrelation pitch detection
+  function autoCorrelate(buf, sampleRate){
+    var SIZE = buf.length;
+    var rms = 0;
+    for (var i = 0; i < SIZE; i++) { var v = buf[i]; rms += v * v; }
+    rms = Math.sqrt(rms / SIZE);
+    if (rms < 0.011) return -1;
+
+    var r1 = 0, r2 = SIZE - 1, thres = 0.2;
+    for (i = 0; i < SIZE / 2; i++){ if (Math.abs(buf[i]) < thres) { r1 = i; break; } }
+    for (i = 1; i < SIZE / 2; i++){ if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; } }
+
+    var trimmed = buf.slice(r1, r2);
+    var n = trimmed.length;
+    if (n < 8) return -1;
+
+    var c = new Array(n).fill(0);
+    for (i = 0; i < n; i++){
+      for (var j = 0; j < n - i; j++){ c[i] += trimmed[j] * trimmed[j + i]; }
+    }
+
+    var d = 0;
+    while (d < n - 1 && c[d] > c[d + 1]) d++;
+
+    var maxVal = -1, maxPos = -1;
+    for (i = d; i < n; i++){
+      if (c[i] > maxVal){ maxVal = c[i]; maxPos = i; }
+    }
+    if (maxPos <= 0) return -1;
+    var T0 = maxPos;
+
+    var x1 = c[T0 - 1] || 0, x2 = c[T0], x3 = (T0 + 1 < n) ? c[T0 + 1] : c[T0];
+    var a = (x1 + x3 - 2 * x2) / 2;
+    var b = (x3 - x1) / 2;
+    if (a) T0 = T0 - b / (2 * a);
+
+    if (T0 <= 0) return -1;
+    return sampleRate / T0;
+  }
+
+  // ---------- Main loop ----------
+  function tick(){
+    if (!running) return;
+    analyser.getFloatTimeDomainData(dataBuffer);
+    var freq = autoCorrelate(dataBuffer, audioCtx.sampleRate);
+
+    if (freq !== -1 && freq > 27 && freq < 4200){
+      hasSignal = true;
+      smoothedFreq = smoothedFreq ? smoothedFreq * 0.72 + freq * 0.28 : freq;
+      var info = noteInfoFromFrequency(smoothedFreq);
+      smoothedCents = smoothedCents ? smoothedCents * 0.5 + info.cents * 0.5 : info.cents;
+
+      noteLetter.classList.remove("idle");
+      noteLetter.textContent = info.name;
+      noteOctave.textContent = "オクターブ " + info.octave;
+      freqValue.textContent = smoothedFreq.toFixed(1) + " Hz";
+      var centsRounded = Math.round(smoothedCents);
+      centsValue.textContent = (centsRounded > 0 ? "+" : "") + centsRounded + " cent";
+
+      var absCents = Math.abs(centsRounded);
+      var state, label;
+      if (absCents <= 5){ state = "good"; label = "ぴったり"; }
+      else if (absCents <= 20){ state = "warn"; label = centsRounded > 0 ? "やや高い" : "やや低い"; }
+      else { state = "bad"; label = centsRounded > 0 ? "高い" : "低い"; }
+
+      setNeedle(smoothedCents, state);
+      statusText.textContent = label;
+      statusDot.style.background = state === "good" ? "var(--good)" : state === "warn" ? "var(--warn)" : "var(--bad)";
+      statusDot.style.boxShadow = "0 0 8px " + (state === "good" ? "var(--good)" : state === "warn" ? "var(--warn)" : "var(--bad)");
+      statusPill.style.borderColor = state === "good" ? "var(--good-dim)" : state === "warn" ? "var(--warn-dim)" : "var(--bad-dim)";
+      highlightMatch(info.fullName);
+    } else if (hasSignal) {
+      // brief silence: fade back to idle without resetting instantly
+      statusText.textContent = "音を待っています";
+      statusDot.style.background = "var(--text-faint)";
+      statusDot.style.boxShadow = "none";
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // ---------- Mic control ----------
+  function showError(msg){
+    errorMsg.textContent = msg;
+    errorMsg.classList.add("show");
+  }
+  function showErrorWithLink(msg, linkText){
+    errorMsg.textContent = "";
+    errorMsg.appendChild(document.createTextNode(msg + " "));
+    var a = document.createElement("a");
+    a.href = location.href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.className = "error-link";
+    a.textContent = linkText;
+    errorMsg.appendChild(a);
+    errorMsg.classList.add("show");
+  }
+  function clearError(){
+    errorMsg.classList.remove("show");
+    errorMsg.textContent = "";
+  }
+
+  // Detect ahead of time whether this page is embedded (e.g. inside a
+  // preview iframe) without microphone permission delegated to it. In that
+  // case getUserMedia rejects instantly, before the browser can ever show
+  // its own permission prompt.
+  function microphoneBlockedByEmbed(){
+    try {
+      if (window.top === window.self) return false; // not embedded
+      if (document.permissionsPolicy && typeof document.permissionsPolicy.allowsFeature === "function"){
+        return !document.permissionsPolicy.allowsFeature("microphone");
+      }
+      if (document.featurePolicy && typeof document.featurePolicy.allowsFeature === "function"){
+        return !document.featurePolicy.allowsFeature("microphone");
+      }
+    } catch (e) { /* cross-origin access to window.top can throw: fall through */ }
+    return false;
+  }
+
+  var EMBED_BLOCK_MSG = "この画面（プレビュー）にはマイクの使用が許可されていません。下のリンクから新しいタブで開いてお試しください。";
+  var EMBED_BLOCK_LINK = "新しいタブで開く";
+
+  function startMic(){
+    clearError();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      showError("このブラウザはマイク入力に対応していません。");
+      return;
+    }
+    if (microphoneBlockedByEmbed()){
+      showErrorWithLink(EMBED_BLOCK_MSG, EMBED_BLOCK_LINK);
+      return;
+    }
+
+    var requestedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+    }).then(function(s){
+      stream = s;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      dataBuffer = new Float32Array(analyser.fftSize);
+      source.connect(analyser);
+
+      running = true;
+      hasSignal = false;
+      smoothedFreq = 0; smoothedCents = 0;
+      micButton.classList.add("on");
+      micButtonLabel.textContent = "停止";
+      statusText.textContent = "音を待っています";
+      statusDot.style.background = "var(--text-faint)";
+      statusDot.style.boxShadow = "none";
+      rafId = requestAnimationFrame(tick);
+    }).catch(function(err){
+      var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - requestedAt;
+      // A rejection that arrives almost instantly never showed the browser's
+      // own permission dialog — that means a permissions-policy block from
+      // an embedding frame, not a real user decision.
+      if (elapsed < 250 && window.top !== window.self){
+        showErrorWithLink(EMBED_BLOCK_MSG, EMBED_BLOCK_LINK);
+      } else if (err && err.name === "NotAllowedError"){
+        showError("マイクへのアクセスが許可されませんでした。ブラウザのサイト設定でマイクを許可してください。");
+      } else if (err && err.name === "NotFoundError"){
+        showError("マイクが見つかりませんでした。マイクを接続してから再度お試しください。");
+      } else {
+        showError("マイクを開始できませんでした。もう一度お試しください。");
+      }
+    });
+  }
+
+  function stopMic(){
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    if (source) { try { source.disconnect(); } catch(e){} }
+    if (stream) { stream.getTracks().forEach(function(t){ t.stop(); }); }
+    if (audioCtx) { try { audioCtx.close(); } catch(e){} }
+    audioCtx = null; analyser = null; source = null; stream = null;
+
+    micButton.classList.remove("on");
+    micButtonLabel.textContent = "マイクを開始";
+    noteLetter.classList.add("idle");
+    noteLetter.textContent = "♪";
+    noteOctave.textContent = "音を鳴らしてください";
+    freqValue.textContent = "— Hz";
+    centsValue.textContent = "— cent";
+    statusText.textContent = "待機中";
+    statusDot.style.background = "var(--text-faint)";
+    statusDot.style.boxShadow = "none";
+    statusPill.style.borderColor = "var(--line-soft)";
+    setNeedle(0, null);
+    Array.prototype.forEach.call(targetNotes.children, function(c){ c.classList.remove("match"); });
+  }
+
+  micButton.addEventListener("click", function(){
+    if (running) stopMic(); else startMic();
+  });
+
+  // ---------- Init ----------
+  buildGauge();
+  setNeedle(0, null);
+  updateA4Display();
+  renderPresetRow();
+  renderTargetNotes();
+})();
+</script>
+</body>
+</html>

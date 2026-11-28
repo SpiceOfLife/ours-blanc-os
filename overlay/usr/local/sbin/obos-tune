@@ -1,0 +1,27 @@
+#!/bin/sh
+# Boot-time performance tuning for ours-blanc OS (runs as root, once).
+grep -q 'obos.safe=1' /proc/cmdline && { echo "safe mode: tuning skipped"; exit 0; }
+
+# CPU: full clock, no energy-saving bias
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+  [ -w "$g" ] && echo performance > "$g"
+done
+for e in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+  [ -w "$e" ] && echo performance > "$e" 2>/dev/null
+done
+[ -w /sys/devices/system/cpu/intel_pstate/min_perf_pct ] && echo 100 > /sys/devices/system/cpu/intel_pstate/min_perf_pct
+
+# USB: never autosuspend (audio interfaces, MIDI controllers)
+echo -1 > /sys/module/usbcore/parameters/autosuspend 2>/dev/null
+for c in /sys/bus/usb/devices/*/power/control; do echo on > "$c" 2>/dev/null; done
+
+# PCI runtime power management off (xHCI controller stays awake)
+for c in /sys/bus/pci/devices/*/power/control; do echo on > "$c" 2>/dev/null; done
+
+# Real-time throttling off: PipeWire's RT threads may use the full period
+echo -1 > /proc/sys/kernel/sched_rt_runtime_us 2>/dev/null
+
+# Shared-memory cache for Chromium
+mkdir -p /dev/shm/obos-cache && chown musician:musician /dev/shm/obos-cache
+mkdir -p /media && chmod 755 /media
+exit 0

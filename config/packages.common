@@ -1,0 +1,47 @@
+# Packages shared by every build. Only what a music appliance needs.
+
+# --- boot / system core ---
+systemd-sysv
+libpam-systemd
+dbus
+polkitd
+udev
+kmod
+live-boot
+initramfs-tools
+zstd
+util-linux
+procps
+iproute2
+busybox
+
+# --- display: Wayland kiosk compositor + GPU (Intel HD 4400) ---
+cage
+libgl1-mesa-dri
+libegl1
+libgles2
+
+# --- audio: PipeWire with low-latency tuning ---
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+rtkit
+alsa-utils
+rtirq-init
+
+# --- fonts (apps are in English and Japanese) ---
+fonts-noto-cjk
+fonts-inter
+
+# --- optional Wi-Fi for online apps (off by default) ---
+iwd
+systemd-resolved
+
+# --- installer (write to internal SSD / USB) ---
+parted
+dosfstools
+e2fsprogs
+grub-efi-amd64-bin
+grub2-common
+grub-common

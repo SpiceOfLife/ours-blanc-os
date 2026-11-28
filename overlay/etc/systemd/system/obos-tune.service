@@ -1,0 +1,13 @@
+[Unit]
+Description=ours-blanc OS performance tuning
+DefaultDependencies=no
+After=systemd-udev-settle.service local-fs.target
+Before=obos-kiosk.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/obos-tune
+
+[Install]
+WantedBy=multi-user.target

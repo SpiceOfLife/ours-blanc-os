@@ -1,0 +1,7 @@
+[Unit]
+Description=Install ours-blanc OS to /dev/%i
+ConditionPathExists=/dev/%i
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/usr/local/sbin/obos-install --yes /dev/%i > /run/obos-install.log 2>&1; echo "EXIT $?" >> /run/obos-install.log'

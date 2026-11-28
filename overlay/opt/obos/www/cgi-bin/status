@@ -1,0 +1,27 @@
+#!/bin/sh
+. /opt/obos/lib/cgi.sh
+json_headers
+node_desc() { wpctl inspect "$1" 2>/dev/null | sed -n 's/.*node\.description = "\(.*\)"/\1/p' | head -n1; }
+sink=$(node_desc @DEFAULT_AUDIO_SINK@)
+src=$(node_desc @DEFAULT_AUDIO_SOURCE@)
+usb=false; wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q 'device.bus = "usb"' && usb=true
+temp=0
+for z in /sys/class/thermal/thermal_zone*; do
+  [ "$(cat "$z/type" 2>/dev/null)" = x86_pkg_temp ] && temp=$(( $(cat "$z/temp") / 1000 ))
+done
+gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/a)
+rt=false; [ "$(cat /sys/kernel/realtime 2>/dev/null)" = 1 ] && rt=true
+uname -v | grep -q PREEMPT_RT && rt=true
+memfree=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+load=$(cut -d' ' -f1 /proc/loadavg)
+dev=$(wifi_dev); wifi_on=false; wifi_net=""
+if [ -n "$dev" ]; then
+  iwctl device "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -q 'Powered *on' && wifi_on=true
+  wifi_net=$(iwctl station "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//')
+fi
+printf '{"version":%s,"kernel":%s,"realtime":%s,"governor":%s,"cpuTemp":%s,"memAvailableMB":%s,"load":%s,' \
+  "$(jstr "$(cat /etc/obos-release 2>/dev/null)")" "$(jstr "$(uname -r)")" "$rt" "$(jstr "$gov")" "$temp" "${memfree:-0}" "$(jstr "$load")"
+printf '"audio":{"output":%s,"input":%s,"usb":%s,"buffer":%s,"rate":%s},' \
+  "$(jstr "$sink")" "$(jstr "$src")" "$usb" "${BUFFER:-128}" "${RATE:-48000}"
+printf '"wifi":{"present":%s,"on":%s,"network":%s}}\n' \
+  "$([ -n "$dev" ] && echo true || echo false)" "$wifi_on" "$(jstr "$wifi_net")"

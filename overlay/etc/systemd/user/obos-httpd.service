@@ -1,0 +1,12 @@
+[Unit]
+Description=ours-blanc OS local web server (launcher + bundled apps)
+After=pipewire.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+
+[Service]
+ExecStart=/opt/obos/bin/obos-httpd
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=default.target

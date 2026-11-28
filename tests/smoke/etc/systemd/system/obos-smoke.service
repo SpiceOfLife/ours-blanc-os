@@ -1,0 +1,12 @@
+[Unit]
+Description=ours-blanc OS boot self-test (smoke builds only)
+After=graphical.target obos-kiosk.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/obos-smoke
+StandardOutput=tty
+TTYPath=/dev/ttyS0
+
+[Install]
+WantedBy=graphical.target

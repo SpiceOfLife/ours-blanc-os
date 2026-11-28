@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ミミコピ｜耳コピ練習アプリ（A-Bループ・速度・キー変更）</title>
+<meta name="description" content="聴き取りたいフレーズを、ゆっくり、何度でも。A-Bループ、音程を変えない速度変更、キー変更、ループ保存、だんだん速く練習。ブラウザだけで動き、音声はどこにも送信されません。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ミミコピ">
+<meta property="og:title" content="ミミコピ｜耳コピ練習アプリ">
+<meta property="og:description" content="A-Bループ・音程を変えない速度変更・キー変更。ブラウザだけで動く耳コピ練習アプリ。">
+<meta property="og:image" content="https://mimicopi.ours-blanc.app/og.png">
+<meta property="og:url" content="https://mimicopi.ours-blanc.app/">
+<link rel="canonical" href="https://mimicopi.ours-blanc.app/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2650B8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: a practice deck — the waveform with its amber loop "tape" is the instrument; transport and A/B under it, then speed / key / listening filter, then a reference keyboard. */
+:root {
+  --bg: #ECEEF2;
+  --panel: #FFFFFF;
+  --well: #F4F5F8;
+  --ink: #14171D;
+  --muted: #5D6472;
+  --line: #D5D9E0;
+  --wave: #9AA2B1;
+  --accent: #2650B8;
+  --accent-ink: #FFFFFF;
+  --loop: #E09A2C;
+  --loop-ink: #3B2500;
+  --font-display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1217; --panel: #171B22; --well: #11151B; --ink: #E5E8EE; --muted: #959CAA; --line: #2A303B;
+    --wave: #59616F; --accent: #7FA0FF; --accent-ink: #0B1430; --loop: #F0B04A; --loop-ink: #2A1A00;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1217; --panel: #171B22; --well: #11151B; --ink: #E5E8EE; --muted: #959CAA; --line: #2A303B;
+  --wave: #59616F; --accent: #7FA0FF; --accent-ink: #0B1430; --loop: #F0B04A; --loop-ink: #2A1A00;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.65; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-inline: 20px; padding-block: 24px 56px; display: grid; gap: 20px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; }
+.brand { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.logo { font-family: var(--font-display); font-weight: 400; font-size: 38px; letter-spacing: 0.03em; line-height: 1; }
+.tag { color: var(--muted); }
+.chip { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; color: var(--muted); }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0; align-content: start; }
+.label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+.filebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.fname { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.hint { color: var(--muted); font-size: 13px; }
+input[type=file] { display: none; }
+
+.btn { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 500; line-height: 1.3; }
+.btn:hover { border-color: var(--muted); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn-primary:hover { border-color: var(--accent); filter: brightness(1.06); }
+.btn-sm { padding: 5px 10px; font-size: 13px; }
+
+.wavebox { position: relative; display: grid; gap: 6px; }
+#overview { width: 100%; height: 30px; display: block; border-radius: 5px; cursor: pointer; touch-action: none; }
+#wave { width: 100%; height: 180px; display: block; border-radius: 7px; cursor: crosshair; touch-action: none; }
+.busy { position: absolute; right: 10px; top: 42px; font-family: var(--font-mono); font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); }
+.wave-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.zoom { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.play { min-width: 112px; font-size: 16px; padding: 10px 18px; }
+.loopbtn[aria-pressed="true"] { background: var(--loop); border-color: var(--loop); color: var(--loop-ink); }
+.clock { margin-left: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 20px; }
+.clock small { font-size: 13px; color: var(--muted); }
+
+.ab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .ab { grid-template-columns: minmax(0, 1fr); } }
+.ab-cell { border-top: 2px solid var(--line); padding-top: 8px; display: grid; gap: 6px; }
+.ab-cell.edge { border-top-color: var(--loop); }
+.ab-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 20px; }
+.ab-ctrl { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .controls { grid-template-columns: minmax(0, 1fr); } }
+.big { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 30px; line-height: 1.1; }
+.big small { font-size: 13px; color: var(--muted); margin-left: 6px; }
+.sub { color: var(--muted); font-size: 13px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+.modes { display: grid; gap: 6px; }
+.mode { text-align: left; border: 1px solid var(--line); background: transparent; border-radius: 7px; padding: 7px 11px; cursor: pointer; display: grid; }
+.mode small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.mode[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode:disabled { opacity: .45; cursor: not-allowed; }
+
+.piano-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.piano-head h2 { font-size: 17px; }
+.piano-scroll { overflow-x: auto; padding-bottom: 2px; }
+.piano { position: relative; height: 120px; display: flex; min-width: 560px; user-select: none; touch-action: manipulation; }
+.wk { flex: 1; border: 1px solid var(--line); border-right-width: 0; background: var(--well); border-radius: 0 0 6px 6px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6px; cursor: pointer; font-size: 12px; color: var(--muted); }
+.wk:last-child { border-right-width: 1px; }
+.wk b { font-weight: 700; color: var(--ink); font-size: 12.5px; }
+.bk { position: absolute; top: 0; height: 62%; background: var(--ink); border-radius: 0 0 4px 4px; cursor: pointer; z-index: 1; }
+.wk.on, .bk.on { background: var(--accent); color: var(--accent-ink); }
+.wk.on b { color: var(--accent-ink); }
+
+.lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 760px) { .lower { grid-template-columns: minmax(0, 1fr); } }
+.keys { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.keys td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.keys td:first-child { width: 7.5em; white-space: nowrap; }
+kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; background: var(--well); }
+details summary { cursor: pointer; font-weight: 700; }
+.answer { margin-top: 10px; display: grid; gap: 4px; font-size: 14px; }
+.answer div { display: grid; grid-template-columns: 4.5em 3em minmax(0, 1fr); gap: 8px; }
+.answer .c { font-family: var(--font-mono); color: var(--muted); }
+
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .plans { grid-template-columns: minmax(0, 1fr); } }
+.plan { border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 10px; align-content: start; background: var(--panel); }
+.plan.pro { border-color: var(--accent); }
+.price { font-family: var(--font-mono); font-size: 26px; font-variant-numeric: tabular-nums; }
+.price small { font-size: 13px; color: var(--muted); }
+.plan ul { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; }
+.practice { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+@media (max-width: 860px) { .practice { grid-template-columns: minmax(0, 1fr); } }
+.ph { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.ph h2 { font-size: 17px; }
+.saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.saved li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 6px 12px; }
+.saved li.cur { border-color: var(--loop); background: color-mix(in srgb, var(--loop) 12%, var(--panel)); }
+.saved li.empty { display: block; border-style: dashed; color: var(--muted); font-size: 13.5px; padding: 12px 14px; }
+.saved .info { display: grid; min-width: 0; }
+.saved .name { font: inherit; font-weight: 700; color: var(--ink); border: 1px solid transparent; background: transparent; border-radius: 5px; padding: 1px 6px; margin-left: -7px; width: 100%; min-width: 0; }
+.saved .name:hover, .saved .name:focus { border-color: var(--line); background: var(--well); }
+.saved .meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.del[data-armed="true"] { background: #C0492B; border-color: #C0492B; color: #FFFFFF; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.switch { display: flex; gap: 10px; align-items: center; font-weight: 700; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--loop); }
+.ramp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ramp-grid label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+select { font: inherit; font-size: 14px; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; min-width: 0; }
+.lap { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 20px; }
+.ramp-bar { height: 6px; background: var(--well); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.ramp-bar i { display: block; height: 100%; width: 0; background: var(--loop); transition: width .3s; }
+.status { color: var(--muted); font-size: 13px; min-height: 1.4em; }
+.status.err { color: #C0492B; }
+footer { color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","@id":"https://mimicopi.ours-blanc.app/#app","name":"ミミコピ","alternateName":"Mimicopi","url":"https://mimicopi.ours-blanc.app/","description":"聴き取りたいフレーズを、ゆっくり、何度でも。A-Bループ、音程を変えない速度変更、キー変更、ループ保存、だんだん速く練習。ブラウザだけで動き、音声はどこにも送信されません。","image":"https://mimicopi.ours-blanc.app/og.png","inLanguage":"ja","applicationCategory":"MultimediaApplication","operatingSystem":"Web ブラウザ（iPhone / iPad / Android / Windows / macOS）","browserRequirements":"Requires JavaScript. Requires HTML5.","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"featureList":["A-Bループ","音程を変えずに速度を変更","キー（ピッチ）変更","だんだん速くする練習モード","ループの保存"],"publisher":{"@type":"Organization","@id":"https://ours-blanc.app/#org","name":"ours-blanc","url":"https://ours-blanc.app/","logo":"https://ours-blanc.app/og.png"},"author":{"@type":"Person","@id":"https://yusuke-omura.pages.dev/#person","name":"大村優介","alternateName":"Yusuke Omura","url":"https://yusuke-omura.pages.dev/","jobTitle":"ジャズピアニスト・作編曲家・ソフトウェアエンジニア","sameAs":["https://www.youtube.com/@yusukemusic0726","https://www.instagram.com/___yusukeomura___/","https://github.com/SpiceOfLife"]}}</script>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1 class="logo">ミミコピ</h1>
+      <p class="tag">聴き取りたいフレーズを、ゆっくり、何度でも</p>
+    </div>
+    <span class="chip">ブラウザ内で処理 · 音声は送信されません</span>
+  </header>
+
+  <section class="panel" aria-label="プレイヤー">
+    <div class="filebar">
+      <button class="btn btn-primary" id="open" type="button">曲を開く</button>
+      <span class="fname" id="fname">サンプル：8小節のフレーズ（C調・96 BPM）</span>
+      <span class="hint">MP3・WAV・M4A をドロップしても開けます</span>
+      <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac">
+    </div>
+
+    <div class="wavebox">
+      <canvas id="overview" aria-label="曲全体。クリックで表示位置を移動"></canvas>
+      <canvas id="wave" aria-label="波形。ドラッグでループ範囲を選択、クリックで再生位置を移動"></canvas>
+    </div>
+    <div class="wave-foot">
+      <span class="hint">波形をドラッグしてループ範囲を選択。A・B の線はつまんで調整できます。</span>
+      <div class="zoom">
+        <button class="btn btn-sm" id="z-all" type="button">全体</button>
+        <button class="btn btn-sm" id="z-loop" type="button">ループ範囲を拡大</button>
+        <button class="btn btn-sm" id="z-in" type="button" aria-label="拡大">＋</button>
+        <button class="btn btn-sm" id="z-out" type="button" aria-label="縮小">−</button>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button class="btn" id="to-a" type="button" title="Enter">⏮ Aへ戻る</button>
+      <button class="btn btn-primary play" id="play" type="button">▶ 再生</button>
+      <button class="btn loopbtn" id="loop" type="button" aria-pressed="true" title="L">⟲ A-Bループ</button>
+      <span class="clock" aria-live="off"><span id="pos">0:00.00</span> <small>/ <span id="dur">0:00.00</span></small></span>
+    </div>
+
+    <div class="ab">
+      <div class="ab-cell edge">
+        <span class="label">A（開始）</span>
+        <span class="ab-val" id="a-val">—</span>
+        <div class="ab-ctrl">
+          <button class="btn btn-sm" data-nudge="A" data-d="-0.05" type="button" aria-label="Aを0.05秒前へ">−0.05</button>
+          <button class="btn btn-sm" data-nudge="A" data-d="0.05" type="button" aria-label="Aを0.05秒後ろへ">＋0.05</button>
+          <button class="btn btn-sm" id="set-a" type="button" title="A">今の位置をA</button>
+        </div>
+      </div>
+      <div class="ab-cell edge">
+        <span class="label">B（終了）</span>
+        <span class="ab-val" id="b-val">—</span>
+        <div class="ab-ctrl">
+          <button class="btn btn-sm" data-nudge="B" data-d="-0.05" type="button" aria-label="Bを0.05秒前へ">−0.05</button>
+          <button class="btn btn-sm" data-nudge="B" data-d="0.05" type="button" aria-label="Bを0.05秒後ろへ">＋0.05</button>
+          <button class="btn btn-sm" id="set-b" type="button" title="B">今の位置をB</button>
+        </div>
+      </div>
+      <div class="ab-cell">
+        <span class="label">ループの長さ</span>
+        <span class="ab-val" id="len-val">—</span>
+        <span class="sub" id="len-sub">実際の再生時間</span>
+      </div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </section>
+
+  <section class="controls" aria-label="聴き方の調整">
+    <div class="panel">
+      <span class="label">速度（音程はそのまま）</span>
+      <div class="big" id="speed-val">75%</div>
+      <input type="range" id="speed" min="25" max="150" step="5" value="75" aria-label="再生速度（%）">
+      <div class="row">
+        <button class="btn btn-sm" data-speed="50" type="button">50%</button>
+        <button class="btn btn-sm" data-speed="75" type="button">75%</button>
+        <button class="btn btn-sm" data-speed="100" type="button">100%</button>
+      </div>
+    </div>
+    <div class="panel">
+      <span class="label">キー（テンポはそのまま）</span>
+      <div class="big" id="key-val">原曲キー</div>
+      <div class="row">
+        <button class="btn" id="key-down" type="button" title="[">♭ 半音下げる</button>
+        <button class="btn" id="key-up" type="button" title="]">♯ 半音上げる</button>
+        <button class="btn btn-sm" id="key-reset" type="button">戻す</button>
+      </div>
+      <p class="sub">歌のキーを自分の楽器や声に合わせたいときに。−12〜＋12 半音。</p>
+    </div>
+    <div class="panel">
+      <span class="label">聴きどころ</span>
+      <div class="modes" role="group" aria-label="聴きどころ">
+        <button class="mode" data-mode="full" aria-pressed="true" type="button">そのまま<small>加工せずに聴く</small></button>
+        <button class="mode" data-mode="bass" aria-pressed="false" type="button">ベースライン<small>220 Hz 以下だけを持ち上げて聴く</small></button>
+        <button class="mode" data-mode="mel" aria-pressed="false" type="button">メロディ・上モノ<small>低音とキックを切って聴く</small></button>
+        <button class="mode" data-mode="cut" aria-pressed="false" type="button" id="mode-cut">中央を消す<small>中央に定位したボーカルを弱める（ステレオのみ）</small></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="practice" aria-label="練習">
+    <div class="panel">
+      <div class="ph">
+        <h2>保存したループ</h2>
+        <button class="btn btn-sm btn-primary" id="save-loop" type="button" title="S">＋ この範囲を保存</button>
+      </div>
+      <ul class="saved" id="saved-list"></ul>
+      <p class="sub" id="saved-where">保存先を確認しています…</p>
+    </div>
+    <div class="panel">
+      <div class="ph"><h2>だんだん速く</h2><span class="lap" id="lap">—</span></div>
+      <label class="switch"><input type="checkbox" id="ramp-on"> ループするたびに速度を上げる</label>
+      <div class="ramp-grid">
+        <label>上げ幅<select id="ramp-step"><option value="5" selected>＋5%</option><option value="10">＋10%</option></select></label>
+        <label>間隔<select id="ramp-every"><option value="1">1周ごと</option><option value="2" selected>2周ごと</option><option value="3">3周ごと</option><option value="4">4周ごと</option></select></label>
+        <label>目標<select id="ramp-target"><option value="80">80%</option><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option><option value="120">120%</option></select></label>
+      </div>
+      <div class="ramp-bar" aria-hidden="true"><i id="ramp-fill"></i></div>
+      <p class="sub" id="ramp-msg"></p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="piano-h">
+    <div class="piano-head">
+      <h2 id="piano-h">音を確かめる</h2>
+      <div class="row" style="align-items:center">
+        <button class="btn btn-sm" id="oct-down" type="button">オクターブ下</button>
+        <span class="label" id="oct-val">C4–C6</span>
+        <button class="btn btn-sm" id="oct-up" type="button">オクターブ上</button>
+      </div>
+    </div>
+    <div class="piano-scroll"><div class="piano" id="piano"></div></div>
+    <p class="sub">鍵盤を押すと基準の音が鳴ります。聴こえた音と同じ高さの鍵盤を探してください。鍵盤の音はキー変更の影響を受けません。</p>
+  </section>
+
+  <div class="lower">
+    <section class="panel" aria-labelledby="keys-h">
+      <h2 id="keys-h" class="label">キーボード操作</h2>
+      <table class="keys">
+        <tr><td><kbd>Space</kbd></td><td>再生 / 停止</td></tr>
+        <tr><td><kbd>A</kbd> <kbd>B</kbd></td><td>今の位置を A / B にする</td></tr>
+        <tr><td><kbd>L</kbd></td><td>ループのオン・オフ</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>A（ループ開始）へ戻る</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>1秒戻る / 進む（Shift で5秒）</td></tr>
+        <tr><td><kbd>↓</kbd> <kbd>↑</kbd></td><td>速度を 5% 下げる / 上げる</td></tr>
+        <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>キーを半音下げる / 上げる</td></tr>
+        <tr><td><kbd>S</kbd></td><td>今のループ範囲を保存</td></tr>
+      </table>
+    </section>
+    <section class="panel" id="answer-panel">
+      <details>
+        <summary>サンプルの答え合わせ（メロディ）</summary>
+        <div class="answer" id="answer"></div>
+      </details>
+      <p class="sub">サンプルは練習用に合成したフレーズです。2小節目をループしてから、鍵盤で音を探してみてください。</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="plans-h" style="display:grid;gap:12px">
+    <h2 id="plans-h" style="font-size:20px">料金</h2>
+    <div class="plans">
+      <div class="plan">
+        <h3>フリー</h3>
+        <div class="price">¥0</div>
+        <ul>
+          <li>A-B ループ・速度変更・キー変更</li>
+          <li>聴きどころフィルターと参照鍵盤</li>
+          <li>1曲ずつ、ブラウザ内で処理</li>
+        </ul>
+      </div>
+      <div class="plan pro">
+        <h3>プロ</h3>
+        <div class="price">¥480 <small>/ 月（年払い ¥4,800）</small></div>
+        <ul>
+          <li>曲ごとのループ保存（ベータ期間中は無料）</li>
+          <li>だんだん速く練習（ベータ期間中は無料）</li>
+          <li>コード・音程の自動表示（準備中）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>速度とキーは再生しながら WSOLA 方式でその場で変換しています。開いた曲はこの端末の外に送られません。<br>ミミコピは <a href="https://ours-blanc.app/" style="color:inherit">ours-blanc</a> のサービスです。<br><span class="maker">つくった人：<a href="https://yusuke-omura.pages.dev/" rel="author">大村優介</a>（ジャズピアニスト） · <a href="https://www.youtube.com/@yusukemusic0726" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/___yusukeomura___/" target="_blank" rel="noopener">Instagram</a> · <a href="https://yusuke-omura.pages.dev/live" rel="noopener">ライブ情報</a></span></footer>
+</div>
+
+<script type="text/plain" id="engine-src">// MIMICOPI engine — pitch-preserving time stretch (WSOLA) + pitch shift by resampling.
+// Pure functions on Float32Array channels; runs in a Worker and in Node.
+var MIMI = (function () {
+  function decimate(x, D) {
+    var n = Math.floor(x.length / D), y = new Float32Array(n);
+    for (var i = 0, k = 0; i < n; i++) { var s = 0; for (var j = 0; j < D; j++) s += x[k++]; y[i] = s / D; }
+    return y;
+  }
+  function mono(chs) {
+    if (chs.length === 1) return chs[0];
+    var a = chs[0], b = chs[1], m = new Float32Array(a.length);
+    for (var i = 0; i < a.length; i++) m[i] = 0.5 * (a[i] + b[i]);
+    return m;
+  }
+
+  // alpha = output length / input length
+  function wsola(chs, fs, alpha, progress) {
+    var len = chs[0].length;
+    if (Math.abs(alpha - 1) < 1e-6) return chs.map(function (c) { return new Float32Array(c); });
+    var D = 8;
+    var N = Math.max(256, Math.round(0.046 * fs / 16) * 16), Hs = N / 2, Ha = Hs / alpha;
+    var tol = Math.round(0.012 * fs / D) * D;
+    var w = new Float32Array(N);
+    for (var n = 0; n < N; n++) w[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N);
+    var m = mono(chs), md = decimate(m, D), ND = N / D, ND2 = ND / 2, mdLen = md.length;
+    var outLen = Math.round(len * alpha), frames = Math.ceil(outLen / Hs) + 1;
+    var ys = chs.map(function () { return new Float32Array(outLen + N); });
+    var prev = 0, step = Math.max(1, Math.floor(frames / 40));
+    for (var k = 0; k < frames; k++) {
+      var pos;
+      if (k === 0) pos = 0;
+      else {
+        var nom = Math.round(k * Ha), tgt = prev + Hs;
+        // coarse search on decimated mono, normalized cross-correlation
+        var td = Math.floor(tgt / D), lo = Math.max(0, Math.floor((nom - tol) / D)), hi = Math.floor((nom + tol) / D);
+        var best = Math.round(nom / D), bestScore = -Infinity;
+        if (td + ND <= mdLen) {
+          for (var c = lo; c <= hi; c++) {
+            if (c + ND > mdLen) break;
+            var dot = 0, en = 1e-9;
+            for (var j = 0; j < ND2; j++) { var v = md[c + j]; dot += v * md[td + j]; en += v * v; }
+            var sc = dot / Math.sqrt(en);
+            if (sc > bestScore) { bestScore = sc; best = c; }
+          }
+        }
+        pos = best * D;
+        // fine search at full rate, ±D/2
+        if (bestScore > -Infinity && tgt + N <= len) {
+          var fb = pos, fs2 = -Infinity;
+          for (var f = pos - D / 2; f <= pos + D / 2; f++) {
+            if (f < 0 || f + N > len) continue;
+            var d2 = 0, e2 = 1e-9;
+            for (var q = 0; q < Hs; q += 2) { var u = m[f + q]; d2 += u * m[tgt + q]; e2 += u * u; }
+            var s2 = d2 / Math.sqrt(e2);
+            if (s2 > fs2) { fs2 = s2; fb = f; }
+          }
+          pos = fb;
+        }
+        if (pos < 0) pos = 0;
+      }
+      var o = k * Hs;
+      for (var ch = 0; ch < chs.length; ch++) {
+        var x = chs[ch], y = ys[ch];
+        var lim = Math.min(N, len - pos);
+        for (var p = 0; p < lim; p++) y[o + p] += x[pos + p] * w[p];
+      }
+      prev = pos;
+      if (progress && k % step === 0) progress(k / frames);
+    }
+    return ys.map(function (y) { return y.subarray(0, outLen).slice(); });
+  }
+
+  // Resample so that output plays r times faster (pitch × r)
+  function resample(chs, r) {
+    if (Math.abs(r - 1) < 1e-9) return chs;
+    var len = chs[0].length, outLen = Math.floor(len / r);
+    return chs.map(function (x) {
+      var y = new Float32Array(outLen);
+      for (var i = 0; i < outLen; i++) {
+        var t = i * r, i1 = Math.floor(t), fr = t - i1;
+        var x0 = x[i1 - 1] || 0, x1 = x[i1] || 0, x2 = x[i1 + 1] || 0, x3 = x[i1 + 2] || 0;
+        // cubic Hermite
+        var c1 = 0.5 * (x2 - x0), c2 = x0 - 2.5 * x1 + 2 * x2 - 0.5 * x3, c3 = 0.5 * (x3 - x0) + 1.5 * (x1 - x2);
+        y[i] = ((c3 * fr + c2) * fr + c1) * fr + x1;
+      }
+      return y;
+    });
+  }
+
+  // speed: 0.25–1.5 (tempo factor), semis: pitch shift in semitones. Output duration = input / speed.
+  function process(chs, fs, speed, semis, progress) {
+    var r = Math.pow(2, semis / 12), alpha = r / speed;
+    var y = wsola(chs, fs, alpha, progress);
+    var z = resample(y, r);
+    for (var c = 0; c < z.length; c++) { var a = z[c]; for (var i = 0; i < a.length; i++) { var v = a[i]; a[i] = v > 1 ? 1 : v < -1 ? -1 : v; } }
+    if (progress) progress(1);
+    return z;
+  }
+
+  // Waveform overview: min/max of the mono mix per 256-sample block
+  function peaks(chs, block) {
+    var m = mono(chs), n = Math.ceil(m.length / block), mn = new Float32Array(n), mx = new Float32Array(n);
+    for (var b = 0; b < n; b++) {
+      var lo = 0, hi = 0, e = Math.min(m.length, (b + 1) * block);
+      for (var i = b * block; i < e; i++) { var v = m[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      mn[b] = lo; mx[b] = hi;
+    }
+    return { min: mn, max: mx, block: block, mono: m };
+  }
+
+  // Sample tune: 8 bars, C major, 96 BPM. Returns {chs, fs, melody, bars, bpm}
+  var MELODY = [
+    [[0,1,64],[1,1,67],[2,1,69],[3,1,67]],
+    [[0,1.5,64],[1.5,0.5,62],[2,2,60]],
+    [[0,1,69],[1,1,72],[2,0.5,69],[2.5,0.5,67],[3,1,65]],
+    [[0,2,67],[2,1,62],[3,1,64]],
+    [[0,0.5,64],[0.5,0.5,67],[1,1,72],[2,0.5,71],[2.5,0.5,69],[3,1,67]],
+    [[0,1,69],[1,1,64],[2,2,60]],
+    [[0,1,65],[1,1,69],[2,1,72],[3,1,69]],
+    [[0,1,67],[1,1,62],[2,2,60]]
+  ];
+  var ROOTS = [48, 45, 41, 43, 48, 45, 41, 43], CHORDS = ["C", "Am", "F", "G", "C", "Am", "F", "G"];
+  function makeSample(fs) {
+    var bpm = 96, beat = 60 / bpm, bars = 8, n = Math.ceil((bars * 4 * beat + 0.6) * fs);
+    var L = new Float32Array(n), R = new Float32Array(n), seed = 11;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; }
+    function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function add(t0, dur, fn, gl, gr) {
+      var s0 = Math.floor(t0 * fs), s1 = Math.min(n, Math.floor((t0 + dur) * fs));
+      for (var i = s0; i < s1; i++) { var v = fn((i - s0) / fs); L[i] += v * gl; R[i] += v * gr; }
+    }
+    for (var b = 0; b < bars; b++) {
+      var bt = b * 4 * beat;
+      MELODY[b].forEach(function (nt) {
+        var f = hz(nt[2]), d = nt[1] * beat;
+        add(bt + nt[0] * beat, d + 0.25, function (t) {
+          var env = Math.min(1, t / 0.006) * Math.exp(-t * 2.6) * (t > d ? Math.exp(-(t - d) * 30) : 1);
+          return 0.22 * env * (Math.sin(2 * Math.PI * f * t) + 0.45 * Math.sin(4 * Math.PI * f * t) + 0.18 * Math.sin(6 * Math.PI * f * t));
+        }, 0.55, 0.45);
+      });
+      var fb = hz(ROOTS[b]);
+      for (var q = 0; q < 4; q++) add(bt + q * beat, beat, function (t) {
+        var env = Math.min(1, t / 0.01) * Math.exp(-t * 3.5);
+        return 0.3 * env * (Math.sin(2 * Math.PI * fb * t) + 0.3 * Math.sin(4 * Math.PI * fb * t));
+      }, 0.5, 0.5);
+      for (var e = 0; e < 8; e++) {
+        var t0 = bt + e * beat / 2;
+        add(t0, 0.06, function (t) { return 0.06 * Math.exp(-t * 70) * rnd(); }, 0.3, 0.7);
+        if (e % 4 === 0) add(t0, 0.35, function (t) { return 0.5 * Math.exp(-t * 9) * Math.sin(2 * Math.PI * (50 * t + 70 / 18 * (1 - Math.exp(-t * 18)))); }, 0.5, 0.5);
+        if (e % 4 === 2) add(t0, 0.2, function (t) { return 0.16 * Math.exp(-t * 22) * rnd(); }, 0.5, 0.5);
+      }
+    }
+    return { chs: [L, R], fs: fs, bpm: bpm, bars: bars, melody: MELODY, chords: CHORDS };
+  }
+
+  // Real-time streaming version: speed and semitones can change at any moment while playing.
+  function Stream(chs, fs) {
+    var D = 8, N = Math.max(256, Math.round(0.046 * fs / 16) * 16);
+    this.chs = chs; this.nc = chs.length; this.len = chs[0].length; this.fs = fs;
+    this.D = D; this.N = N; this.Hs = N / 2; this.tol = Math.round(0.012 * fs / D) * D;
+    this.w = new Float32Array(N);
+    for (var n = 0; n < N; n++) this.w[n] = 0.5 - 0.5 * Math.cos(2 * Math.PI * n / N);
+    this.m = mono(chs); this.md = decimate(this.m, D);
+    this.cap = N * 10;
+    this.y = [];
+    for (var c = 0; c < this.nc; c++) this.y.push(new Float32Array(this.cap));
+    this.speed = 1; this.semis = 0; this.loopA = -1; this.loopB = -1; this.wraps = 0;
+    this.seek(0);
+  }
+  Stream.prototype.seek = function (pos) {
+    this.ana = pos; this.clock = pos; this.prev = -1; this.wpos = 0; this.rp = 0; this.ended = false;
+    for (var c = 0; c < this.nc; c++) this.y[c].fill(0);
+  };
+  Stream.prototype.loopOn = function () { return this.loopB - this.loopA > 0; };
+  Stream.prototype.search = function (nom, tgt) {
+    var D = this.D, md = this.md, m = this.m, N = this.N, Hs = this.Hs, len = this.len, ND2 = N / D / 2;
+    if (tgt + N > len || nom - this.tol < 0 || nom + this.tol + N > len) return nom;
+    var td = Math.floor(tgt / D), lo = Math.floor((nom - this.tol) / D), hi = Math.floor((nom + this.tol) / D);
+    var best = Math.round(nom / D), bs = -Infinity;
+    for (var c = lo; c <= hi; c++) {
+      var dot = 0, en = 1e-9;
+      for (var j = 0; j < ND2; j++) { var v = md[c + j]; dot += v * md[td + j]; en += v * v; }
+      var sc = dot / Math.sqrt(en);
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    var pos = best * D, fb = pos, fsc = -Infinity;
+    for (var f = pos - D / 2; f <= pos + D / 2; f++) {
+      if (f < 0 || f + N > len) continue;
+      var d2 = 0, e2 = 1e-9;
+      for (var q = 0; q < Hs; q += 2) { var u = m[f + q]; d2 += u * m[tgt + q]; e2 += u * u; }
+      var s2 = d2 / Math.sqrt(e2);
+      if (s2 > fsc) { fsc = s2; fb = f; }
+    }
+    return fb;
+  };
+  Stream.prototype.compact = function () {
+    var sh = Math.floor(this.rp) - 2;
+    if (sh <= 0) return;
+    for (var c = 0; c < this.nc; c++) {
+      var y = this.y[c];
+      y.copyWithin(0, sh, Math.min(this.cap, this.wpos + this.N));
+      y.fill(0, Math.max(0, this.wpos + this.N - sh));
+    }
+    this.rp -= sh; this.wpos -= sh;
+  };
+  Stream.prototype.frame = function () {
+    var N = this.N, Hs = this.Hs, len = this.len, r = Math.pow(2, this.semis / 12);
+    if (this.loopOn() && this.ana >= this.loopB) this.ana = this.loopA + (this.ana - this.loopB) % (this.loopB - this.loopA);
+    var nom = Math.round(this.ana), pos = nom;
+    if (this.prev >= 0) pos = this.search(nom, this.prev + Hs);
+    if (pos < 0) pos = 0;
+    if (this.wpos + N > this.cap) this.compact();
+    var lim = Math.min(N, len - pos), w = this.w;
+    for (var c = 0; c < this.nc; c++) {
+      var x = this.chs[c], y = this.y[c], o = this.wpos;
+      for (var p = 0; p < lim; p++) y[o + p] += x[pos + p] * w[p];
+    }
+    this.prev = pos; this.wpos += Hs; this.ana += Hs * this.speed / r;
+  };
+  // Fill output channel arrays with n samples at sample rate outFs
+  Stream.prototype.render = function (outs, n, outFs) {
+    var r = Math.pow(2, this.semis / 12), step = r * this.fs / outFs, adv = this.speed * this.fs / outFs;
+    if (this.rp > this.N) this.compact();
+    var loop = this.loopOn(), A = this.loopA, B = this.loopB, L = B - A;
+    for (var i = 0; i < n; i++) {
+      var t = this.rp, i1 = t | 0;
+      while (i1 + 3 > this.wpos) {
+        if (this.wpos + this.N + this.Hs > this.cap) { this.compact(); t = this.rp; i1 = t | 0; }
+        this.frame();
+      }
+      var fr = t - i1;
+      for (var c = 0; c < outs.length; c++) {
+        var y = this.y[Math.min(c, this.nc - 1)];
+        var x0 = i1 > 0 ? y[i1 - 1] : 0, x1 = y[i1], x2 = y[i1 + 1], x3 = y[i1 + 2];
+        var c1 = 0.5 * (x2 - x0), c2 = x0 - 2.5 * x1 + 2 * x2 - 0.5 * x3, c3 = 0.5 * (x3 - x0) + 1.5 * (x1 - x2);
+        var v = ((c3 * fr + c2) * fr + c1) * fr + x1;
+        outs[c][i] = v > 1 ? 1 : v < -1 ? -1 : v;
+      }
+      this.rp += step;
+      this.clock += adv;
+      if (loop && this.clock >= B) { this.clock = A + (this.clock - B) % L; this.wraps++; }
+      else if (!loop && this.clock >= this.len) this.ended = true;
+    }
+  };
+
+  return { process: process, wsola: wsola, resample: resample, peaks: peaks, makeSample: makeSample, Stream: Stream };
+})();
+if (typeof module !== "undefined") module.exports = MIMI;
+</script>
+<script>
+(function () {
+  "use strict";
+  var ENG = (new Function(document.getElementById("engine-src").textContent + "; return MIMI;"))();
+
+  var $ = function (id) { return document.getElementById(id); };
+  var S = {
+    ctx: null, master: null, proc: null, chainIn: null, chainNodes: [],
+    chs: null, fs: 44100, dur: 0, peaks: null, stream: null,
+    speed: 0.75, semis: 0, mode: "full",
+    A: 0, B: 0, loop: true,
+    playing: false, paused: 0,
+    view: [0, 1], dirty: true, octave: 4,
+    songKey: "sample", songTitle: "サンプル", saved: [], uiFlag: false,
+    ramp: { on: false, step: 5, every: 2, target: 100, start: 0.75, lap: 0, laps: 0 }
+  };
+
+  /* ---------- formatting ---------- */
+  function fmt(t) {
+    t = Math.max(0, t || 0);
+    var m = Math.floor(t / 60), s = t - m * 60;
+    return m + ":" + (s < 10 ? "0" : "") + s.toFixed(2);
+  }
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function status(t, err) { var el = $("status"); el.textContent = t || ""; el.classList.toggle("err", !!err); }
+  var SOLFA = ["ド", "ド♯", "レ", "レ♯", "ミ", "ファ", "ファ♯", "ソ", "ソ♯", "ラ", "ラ♯", "シ"];
+  var NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+
+  /* ---------- audio graph: stream → listening filter → master ---------- */
+  function getCtx() {
+    if (!S.ctx) {
+      var ctx = S.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      S.master = ctx.createGain(); S.master.gain.value = 0.9; S.master.connect(ctx.destination);
+      S.proc = ctx.createScriptProcessor(4096, 1, 2);
+      S.proc.onaudioprocess = function (e) {
+        var ob = e.outputBuffer, L = ob.getChannelData(0), R = ob.getChannelData(1);
+        if (!S.playing || !S.stream) { L.fill(0); R.fill(0); return; }
+        S.stream.speed = S.speed; S.stream.semis = S.semis;
+        var w0 = S.stream.wraps;
+        S.stream.render([L, R], L.length, ob.sampleRate);
+        if (S.stream.wraps !== w0) onLap(S.stream.wraps - w0);
+        if (S.stream.ended) setTimeout(onEnded, 0);
+      };
+      buildChain();
+    }
+    return S.ctx;
+  }
+  function buildChain() {
+    if (!S.ctx) return;
+    var ctx = S.ctx;
+    try { S.proc.disconnect(); } catch (e) {}
+    S.chainNodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+    function filt(type, f) { var b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = 0.707; return b; }
+    function gain(v) { var g = ctx.createGain(); g.gain.value = v; return g; }
+    var nodes, inp;
+    if (S.mode === "bass") {
+      var l1 = filt("lowpass", 220), l2 = filt("lowpass", 220), g1 = gain(2.2);
+      l1.connect(l2); l2.connect(g1); g1.connect(S.master); nodes = [l1, l2, g1]; inp = l1;
+    } else if (S.mode === "mel") {
+      var h1 = filt("highpass", 300), h2 = filt("highpass", 300), g2 = gain(1.3);
+      h1.connect(h2); h2.connect(g2); g2.connect(S.master); nodes = [h1, h2, g2]; inp = h1;
+    } else if (S.mode === "cut" && S.chs && S.chs.length > 1) {
+      var sp = ctx.createChannelSplitter(2), inv = gain(-1), sum = gain(0.8);
+      sp.connect(sum, 0); sp.connect(inv, 1); inv.connect(sum); sum.connect(S.master);
+      nodes = [sp, inv, sum]; inp = sp;
+    } else {
+      var g0 = gain(1); g0.connect(S.master); nodes = [g0]; inp = g0;
+    }
+    S.chainNodes = nodes; S.chainIn = inp;
+    S.proc.connect(inp);
+  }
+
+  /* ---------- transport ---------- */
+  function loopOn() { return S.loop && S.B - S.A >= 0.05; }
+  function syncLoop() {
+    if (!S.stream) return;
+    if (loopOn()) { S.stream.loopA = Math.round(S.A * S.fs); S.stream.loopB = Math.round(S.B * S.fs); }
+    else { S.stream.loopA = -1; S.stream.loopB = -1; }
+  }
+  function currentPos() {
+    if (!S.playing || !S.stream) return S.paused;
+    return Math.min(S.dur, S.stream.clock / S.fs);
+  }
+  function startAt(pos) {
+    var ctx = getCtx();
+    if (ctx.state === "suspended") ctx.resume();
+    if (loopOn() && (pos < S.A || pos >= S.B - 0.01)) pos = S.A;
+    if (pos >= S.dur - 0.01) pos = 0;
+    syncLoop();
+    S.stream.seek(Math.round(pos * S.fs));
+    S.playing = true;
+    ui(); tick();
+  }
+  function onEnded() { if (!S.playing || !S.stream.ended) return; S.playing = false; S.paused = 0; S.dirty = true; ui(); }
+  function play() { startAt(S.paused); }
+  function pause() { S.paused = currentPos(); S.playing = false; S.dirty = true; ui(); }
+  function toggle() { if (!S.chs) return; S.playing ? pause() : play(); }
+  function seek(t) {
+    t = Math.max(0, Math.min(S.dur, t));
+    if (loopOn() && (t < S.A || t > S.B)) { S.loop = false; syncLoop(); status("ループ範囲の外に移動したので、ループを解除しました。"); }
+    if (S.playing) startAt(t); else { S.paused = t; S.dirty = true; ui(); }
+  }
+  function toA() { var t = loopOn() ? S.A : 0; if (S.playing) startAt(t); else { S.paused = t; S.dirty = true; ui(); } }
+
+  // Change the loop; keep playing smoothly when the playhead is still inside it
+  function setLoop(a, b, jump) {
+    a = Math.max(0, Math.min(S.dur, a)); b = Math.max(0, Math.min(S.dur, b));
+    if (b - a < 0.05) b = Math.min(S.dur, a + 0.05);
+    if (Math.abs(a - S.A) > 1e-6 || Math.abs(b - S.B) > 1e-6) resetLaps();
+    S.A = a; S.B = b; S.loop = true;
+    var p = currentPos();
+    if (S.playing) { if (jump || p < a || p >= b) startAt(a); else syncLoop(); }
+    else if (jump || S.paused < a || S.paused > b) S.paused = a;
+    S.dirty = true; ui();
+  }
+
+  /* ---------- waveform ---------- */
+  var wave = $("wave"), over = $("overview");
+  function fit(cv) {
+    var dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    return dpr;
+  }
+  function hexA(hex, a) {
+    var h = hex.replace("#", ""); if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join("");
+    var n = parseInt(h, 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+  }
+  function drawBars(g, w, h, t0, t1, top, height, colIn, colOut, a, b) {
+    var P = S.peaks, fs = S.fs, s0 = t0 * fs, spp = (t1 - t0) * fs / w, mid = top + height / 2, amp = height / 2 * 0.95;
+    for (var px = 0; px < w; px++) {
+      var sa = s0 + px * spp, sb = sa + spp, lo = 0, hi = 0;
+      if (spp >= P.block) {
+        var ba = Math.max(0, Math.floor(sa / P.block)), bb = Math.min(P.min.length, Math.ceil(sb / P.block));
+        for (var i = ba; i < bb; i++) { if (P.min[i] < lo) lo = P.min[i]; if (P.max[i] > hi) hi = P.max[i]; }
+      } else {
+        var ia = Math.max(0, Math.floor(sa)), ib = Math.min(P.mono.length, Math.max(ia + 1, Math.ceil(sb)));
+        for (var j = ia; j < ib; j++) { var v = P.mono[j]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      }
+      var t = t0 + (px + 0.5) / w * (t1 - t0);
+      g.fillStyle = (a != null && t >= a && t <= b) ? colIn : colOut;
+      g.fillRect(px, mid - hi * amp, 1, Math.max(1, (hi - lo) * amp));
+    }
+  }
+  function niceStep(span, target) {
+    var steps = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
+    for (var i = 0; i < steps.length; i++) if (span / steps[i] <= target) return steps[i];
+    return 600;
+  }
+  function draw() {
+    if (!S.peaks) return;
+    var dpr = fit(wave), g = wave.getContext("2d"), w = wave.width, h = wave.height;
+    var v0 = S.view[0], v1 = S.view[1], X = function (t) { return (t - v0) / (v1 - v0) * w; };
+    var cWell = css("--well"), cWave = css("--wave"), cAcc = css("--accent"), cLoop = css("--loop"), cInk = css("--ink"), cMuted = css("--muted"), cLine = css("--line"), cLoopInk = css("--loop-ink");
+    g.fillStyle = cWell; g.fillRect(0, 0, w, h);
+    var axis = 20 * dpr, top = 16 * dpr, ht = h - axis - top;
+    var on = S.B - S.A >= 0.05;
+    if (on) { g.fillStyle = hexA(cLoop, S.loop ? 0.2 : 0.08); g.fillRect(X(S.A), 0, X(S.B) - X(S.A), h - axis); }
+    drawBars(g, w, h, v0, v1, top, ht, on && S.loop ? cAcc : cWave, cWave, on ? S.A : null, S.B);
+    var step = niceStep(v1 - v0, Math.max(3, w / dpr / 90));
+    g.fillStyle = cLine; g.fillRect(0, h - axis, w, 1);
+    g.font = (11 * dpr) + "px IBM Plex Mono, ui-monospace, monospace"; g.textBaseline = "top"; g.textAlign = "center";
+    for (var t = Math.ceil(v0 / step) * step; t <= v1; t += step) {
+      var x = X(t); g.fillStyle = cLine; g.fillRect(Math.round(x), h - axis, 1, 5 * dpr);
+      g.fillStyle = cMuted;
+      var lbl = step < 1 ? t.toFixed(step < 0.1 ? 2 : 1) : (Math.floor(t / 60) + ":" + ("0" + Math.round(t % 60)).slice(-2));
+      if (x > 14 * dpr && x < w - 14 * dpr) g.fillText(lbl, x, h - axis + 6 * dpr);
+    }
+    if (on) {
+      [["A", S.A], ["B", S.B]].forEach(function (p) {
+        var x = Math.round(X(p[1]));
+        if (x < -20 || x > w + 20) return;
+        g.fillStyle = cLoop; g.fillRect(x - dpr, 0, 2 * dpr, h - axis);
+        var fw = 16 * dpr, fx = p[0] === "A" ? x : x - fw;
+        g.fillRect(fx, 0, fw, 15 * dpr);
+        g.fillStyle = cLoopInk; g.textAlign = "center"; g.textBaseline = "middle";
+        g.font = "700 " + (11 * dpr) + "px IBM Plex Mono, ui-monospace, monospace";
+        g.fillText(p[0], fx + fw / 2, 8 * dpr);
+      });
+    }
+    var pos = currentPos(), px = X(pos);
+    if (px >= 0 && px <= w) { g.fillStyle = cInk; g.fillRect(Math.round(px) - Math.floor(dpr / 2), 0, Math.max(1, dpr * 1.5), h - axis); }
+
+    fit(over); var go = over.getContext("2d"), ow = over.width, oh = over.height, OX = function (t) { return t / S.dur * ow; };
+    go.fillStyle = cWell; go.fillRect(0, 0, ow, oh);
+    if (on) { go.fillStyle = hexA(cLoop, 0.35); go.fillRect(OX(S.A), 0, Math.max(2, OX(S.B) - OX(S.A)), oh); }
+    drawBars(go, ow, oh, 0, S.dur, 2, oh - 4, cWave, cWave, null, null);
+    if (v0 > 0 || v1 < S.dur) {
+      go.strokeStyle = cInk; go.lineWidth = 1.5 * dpr;
+      go.strokeRect(OX(v0) + dpr, dpr, Math.max(3, OX(v1) - OX(v0) - 2 * dpr), oh - 2 * dpr);
+    }
+    go.fillStyle = cInk; go.fillRect(Math.round(OX(pos)), 0, Math.max(1, dpr), oh);
+    S.dirty = false;
+  }
+  var raf = 0;
+  function tick() {
+    cancelAnimationFrame(raf);
+    (function loop() {
+      if (S.playing) {
+        if (S.uiFlag) { S.uiFlag = false; ui(); }
+        var p = currentPos(), span = S.view[1] - S.view[0];
+        if ((p > S.view[1] || p < S.view[0]) && span < S.dur) setView(p - span * 0.1, p + span * 0.9);
+        $("pos").textContent = fmt(p);
+        draw();
+        raf = requestAnimationFrame(loop);
+      } else if (S.dirty) draw();
+    })();
+  }
+  function setView(a, b) {
+    var span = Math.max(0.2, Math.min(S.dur, b - a));
+    a = Math.max(0, Math.min(S.dur - span, a));
+    S.view = [a, a + span]; S.dirty = true;
+  }
+  function zoom(f) {
+    var c = S.playing || S.paused > 0 ? currentPos() : (S.view[0] + S.view[1]) / 2, span = (S.view[1] - S.view[0]) * f;
+    setView(c - span / 2, c + span / 2); draw();
+  }
+
+  var drag = null;
+  function tAt(ev) {
+    var r = wave.getBoundingClientRect();
+    return S.view[0] + (ev.clientX - r.left) / r.width * (S.view[1] - S.view[0]);
+  }
+  wave.addEventListener("pointerdown", function (ev) {
+    if (!S.peaks) return;
+    var r = wave.getBoundingClientRect(), t = tAt(ev), pxPerSec = r.width / (S.view[1] - S.view[0]);
+    var on = S.B - S.A >= 0.05, mode = "pending";
+    if (on && Math.abs(t - S.A) * pxPerSec < 9) mode = "A";
+    else if (on && Math.abs(t - S.B) * pxPerSec < 9) mode = "B";
+    drag = { mode: mode, t0: t, x0: ev.clientX };
+    wave.setPointerCapture(ev.pointerId);
+  });
+  wave.addEventListener("pointermove", function (ev) {
+    if (!S.peaks) return;
+    var r = wave.getBoundingClientRect(), t = Math.max(0, Math.min(S.dur, tAt(ev))), pxPerSec = r.width / (S.view[1] - S.view[0]);
+    if (!drag) {
+      var on = S.B - S.A >= 0.05;
+      wave.style.cursor = on && (Math.abs(t - S.A) * pxPerSec < 9 || Math.abs(t - S.B) * pxPerSec < 9) ? "ew-resize" : "crosshair";
+      return;
+    }
+    if (drag.mode === "pending" && Math.abs(ev.clientX - drag.x0) > 4) drag.mode = "select";
+    if (drag.mode === "select") { S.A = Math.min(drag.t0, t); S.B = Math.max(drag.t0, t); S.loop = true; }
+    else if (drag.mode === "A") S.A = Math.min(t, S.B - 0.05);
+    else if (drag.mode === "B") S.B = Math.max(t, S.A + 0.05);
+    else return;
+    S.A = Math.max(0, S.A); S.B = Math.min(S.dur, S.B);
+    S.dirty = true; ui(); if (!S.playing) draw();
+  });
+  function endDrag(ev) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.mode === "pending") { seek(tAt(ev)); return; }
+    if (d.mode === "select" && S.B - S.A < 0.05) { S.A = S.B = 0; syncLoop(); S.dirty = true; ui(); draw(); return; }
+    setLoop(S.A, S.B, d.mode === "select");
+    status(d.mode === "select" ? "この範囲をループします。" : "");
+  }
+  wave.addEventListener("pointerup", endDrag);
+  wave.addEventListener("pointercancel", function () { drag = null; });
+
+  var odrag = false;
+  function overviewMove(ev) {
+    var r = over.getBoundingClientRect(), t = (ev.clientX - r.left) / r.width * S.dur, span = S.view[1] - S.view[0];
+    if (span >= S.dur - 0.01) { seek(t); return; }
+    setView(t - span / 2, t + span / 2); draw();
+  }
+  over.addEventListener("pointerdown", function (ev) { if (!S.peaks) return; odrag = true; over.setPointerCapture(ev.pointerId); overviewMove(ev); });
+  over.addEventListener("pointermove", function (ev) { if (odrag && S.view[1] - S.view[0] < S.dur - 0.01) overviewMove(ev); });
+  over.addEventListener("pointerup", function () { odrag = false; });
+
+  /* ---------- UI state ---------- */
+  function ui() {
+    var on = S.B - S.A >= 0.05;
+    $("play").textContent = S.playing ? "❚❚ 停止" : "▶ 再生";
+    $("loop").setAttribute("aria-pressed", String(S.loop && on));
+    $("pos").textContent = fmt(currentPos());
+    $("dur").textContent = fmt(S.dur);
+    $("a-val").textContent = on ? fmt(S.A) : "—";
+    $("b-val").textContent = on ? fmt(S.B) : "—";
+    $("len-val").textContent = on ? (S.B - S.A).toFixed(2) + " 秒" : "—";
+    $("len-sub").textContent = on ? "この速度では " + ((S.B - S.A) / S.speed).toFixed(2) + " 秒で一周" : "波形をドラッグして範囲を作ります";
+    $("speed-val").innerHTML = Math.round(S.speed * 100) + "%<small>" + (S.speed === 1 ? "原曲の速さ" : "原曲の " + S.speed.toFixed(2) + " 倍") + "</small>";
+    if (document.activeElement !== $("speed")) $("speed").value = Math.round(S.speed * 100);
+    $("key-val").textContent = S.semis === 0 ? "原曲キー" : (S.semis > 0 ? "＋" : "−") + Math.abs(S.semis) + " 半音";
+    document.querySelectorAll("[data-speed]").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.speed === Math.round(S.speed * 100))); });
+    document.querySelectorAll(".mode").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)); });
+    $("mode-cut").disabled = !S.chs || S.chs.length < 2;
+    rampUi(); markCurrent();
+    if (!S.playing) tick();
+  }
+
+  /* ---------- controls ---------- */
+  $("play").addEventListener("click", toggle);
+  $("to-a").addEventListener("click", toA);
+  $("loop").addEventListener("click", function () {
+    if (S.B - S.A < 0.05) { status("先に波形をドラッグしてループ範囲を作ってください。"); return; }
+    S.loop = !S.loop; resetLaps();
+    var p = currentPos();
+    if (S.playing && S.loop && (p < S.A || p >= S.B)) startAt(S.A); else syncLoop();
+    S.dirty = true; ui();
+  });
+  function setA() { var p = currentPos(); var b = S.B > p + 0.05 ? S.B : Math.min(S.dur, p + 2); setLoop(p, b, false); status("A を " + fmt(p) + " に置きました。"); }
+  function setB() { var p = currentPos(); var a = S.A < p - 0.05 && S.B - S.A >= 0.05 ? S.A : Math.max(0, p - 2); setLoop(a, p, true); status("B を " + fmt(p) + " に置きました。"); }
+  $("set-a").addEventListener("click", setA);
+  $("set-b").addEventListener("click", setB);
+  document.querySelectorAll("[data-nudge]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (S.B - S.A < 0.05) return;
+      var d = +b.dataset.d;
+      if (b.dataset.nudge === "A") setLoop(Math.min(S.A + d, S.B - 0.05), S.B, false);
+      else setLoop(S.A, Math.max(S.B + d, S.A + 0.05), false);
+    });
+  });
+
+  // Speed and key are read by the audio callback on every block, so changes are heard immediately
+  function setSpeed(pct) { S.speed = Math.max(25, Math.min(150, Math.round(pct / 5) * 5)) / 100; S.ramp.lap = 0; S.ramp.start = S.speed; ui(); }
+  $("speed").addEventListener("input", function () { setSpeed(+this.value); });
+  document.querySelectorAll("[data-speed]").forEach(function (b) { b.addEventListener("click", function () { setSpeed(+b.dataset.speed); }); });
+  function setSemis(v) { S.semis = Math.max(-12, Math.min(12, v)); ui(); }
+  $("key-down").addEventListener("click", function () { setSemis(S.semis - 1); });
+  $("key-up").addEventListener("click", function () { setSemis(S.semis + 1); });
+  $("key-reset").addEventListener("click", function () { setSemis(0); });
+  document.querySelectorAll(".mode").forEach(function (b) {
+    b.addEventListener("click", function () { S.mode = b.dataset.mode; buildChain(); ui(); });
+  });
+  $("z-all").addEventListener("click", function () { setView(0, S.dur); draw(); });
+  $("z-loop").addEventListener("click", function () {
+    if (S.B - S.A < 0.05) return;
+    var pad = (S.B - S.A) * 0.15; setView(S.A - pad, S.B + pad); draw();
+  });
+  $("z-in").addEventListener("click", function () { zoom(0.5); });
+  $("z-out").addEventListener("click", function () { zoom(2); });
+
+  /* ---------- file loading ---------- */
+  var input = $("file");
+  $("open").addEventListener("click", function () { input.click(); });
+  input.addEventListener("change", function () { loadFile(input.files[0]); input.value = ""; });
+  document.addEventListener("dragover", function (e) { e.preventDefault(); });
+  document.addEventListener("drop", function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+  function loadFile(f) {
+    if (!f) return;
+    pause(); status("読み込んでいます…");
+    var ctx = getCtx();
+    f.arrayBuffer().then(function (buf) { return ctx.decodeAudioData(buf); }).then(function (ab) {
+      var chs = [];
+      for (var c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(new Float32Array(ab.getChannelData(c)));
+      $("answer-panel").hidden = true;
+      setSource(chs, ab.sampleRate);
+      $("fname").textContent = f.name;
+      S.songKey = songKeyOf(f.name, S.dur); S.songTitle = f.name.slice(0, 200); resetLaps(); loadSaved();
+      S.A = 0; S.B = 0; S.loop = false; S.paused = 0; syncLoop();
+      if (S.mode === "cut" && chs.length < 2) { S.mode = "full"; buildChain(); }
+      ui(); draw();
+      status("読み込みました。聴き取りたいところを波形でドラッグしてください。");
+    }).catch(function () { status("このファイルは開けませんでした。MP3・WAV・M4A を試してください。", true); });
+  }
+  function setSource(chs, fs) {
+    S.playing = false;
+    S.chs = chs; S.fs = fs; S.dur = chs[0].length / fs;
+    S.peaks = ENG.peaks(chs, 256);
+    S.stream = new ENG.Stream(chs, fs);
+    S.view = [0, S.dur]; S.dirty = true;
+  }
+
+  /* ---------- saved loops (per song) ---------- */
+  // Inside Claude: the viewer's private db subtree. Elsewhere (own website): this browser's localStorage.
+  var Store = { mode: "local", db: null, uid: null };
+  var storeReady = (function () {
+    var cl = window.claude;
+    if (!cl || typeof cl.use !== "function") return Promise.resolve(Store);
+    return Promise.all([cl.use("db"), cl.use("user")]).then(function (r) {
+      if (!r[0] || !r[1]) return Store;
+      return r[1].id().then(function (uid) {
+        if (uid) { Store.db = r[0]; Store.uid = uid; Store.mode = "cloud"; }
+        return Store;
+      });
+    }).catch(function () { return Store; });
+  })();
+  function localGet(key) { try { var v = localStorage.getItem("mimicopi:" + key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function localSet(key, body) { try { localStorage.setItem("mimicopi:" + key, JSON.stringify(body)); return true; } catch (e) { return false; } }
+  function storeRead(key) {
+    return storeReady.then(function (st) {
+      if (st.mode !== "cloud") return localGet(key);
+      return st.db.collection("data/users/" + st.uid).doc(key).get()
+        .then(function (snap) { return snap.exists ? snap.data() : null; })
+        .catch(function () { st.mode = "local"; showWhere(); return localGet(key); });
+    });
+  }
+  function storeWrite(key, body) {
+    return storeReady.then(function (st) {
+      if (st.mode !== "cloud") { if (!localSet(key, body)) st.mode = "none"; showWhere(); return; }
+      return st.db.collection("data/users/" + st.uid).doc(key).set(body).catch(function (e) {
+        if (e && e.code === "unavailable") return new Promise(function (ok) { setTimeout(ok, 400 + Math.random() * 400); })
+          .then(function () { return st.db.collection("data/users/" + st.uid).doc(key).set(body); });
+        if (e && e.code === "quota_exceeded") { status("保存できる量の上限に達しました。使わないループを削除してください。", true); return; }
+        st.mode = "local"; localSet(key, body); showWhere();
+      });
+    });
+  }
+  function showWhere() {
+    $("saved-where").textContent = Store.mode === "cloud" ? "あなたのアカウントに保存されます。ほかの人には見えません。"
+      : Store.mode === "local" ? "このブラウザに保存されます（ほかの端末には引き継がれません）。"
+      : "この画面では保存できません。ページを閉じると消えます。";
+  }
+  function songKeyOf(name, dur) {
+    var s = name + "|" + Math.round(dur * 10), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return "song-" + (h >>> 0).toString(36);
+  }
+  var writing = false, writeAgain = false;
+  function persist() {
+    if (writing) { writeAgain = true; return; }
+    writing = true;
+    var body = {
+      title: S.songTitle, dur: Math.round(S.dur * 100) / 100, updatedAt: Date.now(),
+      loops: S.saved.map(function (l) { return { id: l.id, name: l.name, A: l.A, B: l.B, speed: l.speed, semis: l.semis, mode: l.mode }; })
+    };
+    storeWrite(S.songKey, body).then(done, done);
+    function done() { writing = false; if (writeAgain) { writeAgain = false; persist(); } }
+  }
+  function loadSaved() {
+    var key = S.songKey;
+    S.saved = []; renderSaved();
+    storeRead(key).then(function (d) {
+      if (key !== S.songKey) return;
+      S.saved = (d && Array.isArray(d.loops)) ? d.loops.filter(function (l) { return typeof l.A === "number" && typeof l.B === "number" && l.B <= S.dur + 0.01; }) : [];
+      renderSaved(); showWhere();
+      if (S.saved.length && S.songKey !== "sample") status("この曲の保存済みループが " + S.saved.length + " 件あります。");
+    });
+  }
+  function describe(l) {
+    return fmt(l.A) + "–" + fmt(l.B) + " · " + Math.round(l.speed * 100) + "%" + (l.semis ? " · " + (l.semis > 0 ? "＋" : "−") + Math.abs(l.semis) + "半音" : "");
+  }
+  function renderSaved() {
+    var ul = $("saved-list"); ul.textContent = "";
+    if (!S.saved.length) {
+      var li = document.createElement("li"); li.className = "empty";
+      li.textContent = "まだ保存したループはありません。波形で範囲を選んで「この範囲を保存」を押すと、範囲・速度・キーをまとめて残せます。";
+      ul.appendChild(li); markCurrent(); return;
+    }
+    S.saved.forEach(function (l, i) {
+      var li = document.createElement("li"); li.dataset.i = i;
+      var info = document.createElement("div"); info.className = "info";
+      var name = document.createElement("input"); name.className = "name"; name.id = "loop-name-" + l.id; name.value = l.name; name.setAttribute("aria-label", "ループの名前");
+      name.addEventListener("change", function () { var v = name.value.trim(); if (v) { l.name = v.slice(0, 40); persist(); } else name.value = l.name; });
+      name.addEventListener("keydown", function (e) { if (e.key === "Enter") name.blur(); });
+      var meta = document.createElement("span"); meta.className = "meta"; meta.textContent = describe(l);
+      info.appendChild(name); info.appendChild(meta);
+      var go = document.createElement("button"); go.type = "button"; go.className = "btn btn-sm"; go.textContent = "呼び出す";
+      go.addEventListener("click", function () { recall(l); });
+      var del = document.createElement("button"); del.type = "button"; del.className = "btn btn-sm del"; del.textContent = "削除";
+      del.addEventListener("click", function () {
+        if (del.dataset.armed !== "true") {
+          del.dataset.armed = "true"; del.textContent = "削除する";
+          setTimeout(function () { del.dataset.armed = "false"; del.textContent = "削除"; }, 3000);
+          return;
+        }
+        S.saved = S.saved.filter(function (x) { return x !== l; }); persist(); renderSaved();
+        status("「" + l.name + "」を削除しました。");
+      });
+      li.appendChild(info); li.appendChild(go); li.appendChild(del);
+      ul.appendChild(li);
+    });
+    markCurrent();
+  }
+  function markCurrent() {
+    var on = S.B - S.A >= 0.05;
+    document.querySelectorAll("#saved-list li[data-i]").forEach(function (li) {
+      var l = S.saved[+li.dataset.i];
+      li.classList.toggle("cur", !!l && on && Math.abs(l.A - S.A) < 0.005 && Math.abs(l.B - S.B) < 0.005);
+    });
+    $("save-loop").disabled = !on;
+  }
+  function saveCurrent() {
+    if (S.B - S.A < 0.05) { status("先に波形をドラッグしてループ範囲を作ってください。"); return; }
+    if (S.saved.length >= 50) { status("1曲に保存できるループは50件までです。", true); return; }
+    var n = 1; while (S.saved.some(function (l) { return l.name === "ループ " + n; })) n++;
+    var l = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: "ループ " + n,
+      A: Math.round(S.A * 1000) / 1000, B: Math.round(S.B * 1000) / 1000, speed: S.speed, semis: S.semis, mode: S.mode };
+    S.saved.push(l); S.saved.sort(function (a, b) { return a.A - b.A; });
+    persist(); renderSaved();
+    status("「" + l.name + "」として保存しました。名前は書き換えられます。");
+  }
+  function recall(l) {
+    S.speed = l.speed; S.semis = l.semis;
+    if (l.mode && (l.mode !== "cut" || (S.chs && S.chs.length > 1))) { S.mode = l.mode; buildChain(); }
+    if (l.A < S.view[0] || l.B > S.view[1]) { var pad = (l.B - l.A) * 0.15; setView(l.A - pad, l.B + pad); }
+    setLoop(l.A, l.B, true);
+    S.ramp.start = S.speed;
+    status("「" + l.name + "」を呼び出しました。");
+  }
+  $("save-loop").addEventListener("click", saveCurrent);
+
+  /* ---------- practice: speed up a little every few laps ---------- */
+  function onLap(n) {
+    var R = S.ramp; R.laps += n;
+    if (R.on && loopOn() && S.speed < R.target / 100 - 1e-9) {
+      R.lap += n;
+      if (R.lap >= R.every) { R.lap = 0; S.speed = Math.min(R.target, Math.round(S.speed * 100) + R.step) / 100; }
+    }
+    S.uiFlag = true;
+  }
+  function resetLaps() { S.ramp.lap = 0; S.ramp.laps = 0; }
+  function rampUi() {
+    var R = S.ramp, msg;
+    $("lap").textContent = loopOn() ? (R.laps + 1) + "周目" : "—";
+    var span = R.target / 100 - R.start, frac = span > 0 ? Math.max(0, Math.min(1, (S.speed - R.start) / span)) : (S.speed >= R.target / 100 ? 1 : 0);
+    $("ramp-fill").style.width = (R.on ? frac * 100 : 0) + "%";
+    if (!R.on) msg = "遅い速さから始めて、何周かごとに少しずつ原曲の速さへ近づけます。";
+    else if (!loopOn()) msg = "ループ範囲を作ると始まります。";
+    else if (S.speed >= R.target / 100 - 1e-9) msg = "目標の " + R.target + "% に到達しました。この速さで繰り返します。";
+    else {
+      var left = R.every - R.lap, next = Math.min(R.target, Math.round(S.speed * 100) + R.step);
+      msg = "あと " + left + " 周で " + next + "% に上がります（目標 " + R.target + "%）。";
+    }
+    $("ramp-msg").textContent = msg;
+  }
+  $("ramp-on").addEventListener("change", function () {
+    S.ramp.on = this.checked; S.ramp.lap = 0; S.ramp.start = S.speed;
+    if (S.ramp.on && S.speed >= S.ramp.target / 100) status("いまの速度が目標以上です。速度を下げてから始めてください。");
+    ui();
+  });
+  ["ramp-step", "ramp-every", "ramp-target"].forEach(function (id) {
+    $(id).addEventListener("change", function () {
+      S.ramp.step = +$("ramp-step").value; S.ramp.every = +$("ramp-every").value; S.ramp.target = +$("ramp-target").value;
+      S.ramp.lap = 0; S.ramp.start = Math.min(S.speed, S.ramp.target / 100); ui();
+    });
+  });
+
+  /* ---------- keyboard ---------- */
+  document.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" && t.type !== "range") return;
+    if (tag === "TEXTAREA" || tag === "SELECT") return;
+    if ((tag === "BUTTON" || tag === "SUMMARY") && (e.key === " " || e.key === "Enter")) return;
+    var k = e.key, done = true;
+    if (k === " ") toggle();
+    else if (k === "a" || k === "A") setA();
+    else if (k === "b" || k === "B") setB();
+    else if (k === "l" || k === "L") $("loop").click();
+    else if (k === "Enter") toA();
+    else if (k === "ArrowLeft" && tag !== "INPUT") seek(currentPos() - (e.shiftKey ? 5 : 1));
+    else if (k === "ArrowRight" && tag !== "INPUT") seek(currentPos() + (e.shiftKey ? 5 : 1));
+    else if (k === "ArrowUp") setSpeed(S.speed * 100 + 5);
+    else if (k === "ArrowDown") setSpeed(S.speed * 100 - 5);
+    else if (k === "[") setSemis(S.semis - 1);
+    else if (k === "]") setSemis(S.semis + 1);
+    else if (k === "s" || k === "S") saveCurrent();
+    else done = false;
+    if (done) e.preventDefault();
+  });
+
+  /* ---------- reference piano ---------- */
+  function buildPiano() {
+    var el = $("piano"); el.innerHTML = "";
+    var lo = S.octave * 12 + 12, hi = lo + 24, whites = [];
+    for (var m = lo; m <= hi; m++) if ([1, 3, 6, 8, 10].indexOf(m % 12) < 0) whites.push(m);
+    var ww = 100 / whites.length;
+    whites.forEach(function (m) {
+      var k = document.createElement("div"); k.className = "wk"; k.dataset.m = m;
+      k.innerHTML = (m % 12 === 0 ? "<span>C" + (Math.floor(m / 12) - 1) + "</span>" : "") + "<b>" + SOLFA[m % 12] + "</b>";
+      el.appendChild(k);
+    });
+    for (var n = lo; n <= hi; n++) {
+      if ([1, 3, 6, 8, 10].indexOf(n % 12) < 0) continue;
+      var idx = whites.indexOf(n - 1), b = document.createElement("div");
+      b.className = "bk"; b.dataset.m = n; b.title = NAMES[n % 12] + (Math.floor(n / 12) - 1);
+      b.style.left = "calc(" + ((idx + 1) * ww) + "% - " + (ww * 0.3) + "%)"; b.style.width = (ww * 0.6) + "%";
+      el.appendChild(b);
+    }
+    $("oct-val").textContent = "C" + S.octave + "–C" + (S.octave + 2);
+  }
+  $("piano").addEventListener("pointerdown", function (e) {
+    var k = e.target.closest("[data-m]"); if (!k) return;
+    e.preventDefault(); tone(+k.dataset.m);
+    k.classList.add("on"); setTimeout(function () { k.classList.remove("on"); }, 220);
+  });
+  function tone(m) {
+    var ctx = getCtx(); if (ctx.state === "suspended") ctx.resume();
+    var f = 440 * Math.pow(2, (m - 69) / 12), t = ctx.currentTime;
+    var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+    o1.type = "triangle"; o1.frequency.value = f; o2.type = "sine"; o2.frequency.value = f * 2; g2.gain.value = 0.25;
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    o1.start(t); o2.start(t); o1.stop(t + 1.5); o2.stop(t + 1.5);
+  }
+  $("oct-down").addEventListener("click", function () { S.octave = Math.max(1, S.octave - 1); buildPiano(); });
+  $("oct-up").addEventListener("click", function () { S.octave = Math.min(6, S.octave + 1); buildPiano(); });
+
+  window.addEventListener("resize", function () { S.dirty = true; draw(); });
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { S.dirty = true; draw(); });
+  new MutationObserver(function () { S.dirty = true; draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  /* ---------- start: sample loaded, bar 2 looping at 75% ---------- */
+  var smp = ENG.makeSample(44100);
+  setSource(smp.chs, smp.fs);
+  var bar = 4 * 60 / smp.bpm;
+  S.A = bar; S.B = 2 * bar; S.loop = true; S.paused = bar; syncLoop();
+  $("answer").innerHTML = smp.melody.map(function (notes, i) {
+    return "<div><span>" + (i + 1) + "小節目</span><span class=\"c\">" + smp.chords[i] + "</span><span>" +
+      notes.map(function (n) { return SOLFA[n[2] % 12]; }).join(" ") + "</span></div>";
+  }).join("");
+  buildPiano();
+  loadSaved();
+  ui(); draw();
+  status("サンプルの2小節目を 75% の速さでループする設定です。▶ 再生を押して、再生中に速度やキーを動かしてみてください。");
+})();
+</script>
+
+</body>
+</html>

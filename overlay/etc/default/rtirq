@@ -1,0 +1,8 @@
+# Give USB (where the audio interface lives) the highest IRQ thread priority.
+RTIRQ_NAME_LIST="xhci_hcd ehci_hcd snd usb i8042"
+RTIRQ_PRIO_HIGH=90
+RTIRQ_PRIO_DECR=5
+RTIRQ_PRIO_LOW=51
+RTIRQ_RESET_ALL=0
+RTIRQ_NON_THREADED="rtc snd"
+RTIRQ_HIGH_LIST="timer"

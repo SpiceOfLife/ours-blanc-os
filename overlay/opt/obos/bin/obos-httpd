@@ -1,0 +1,9 @@
+#!/bin/sh
+# Launcher on :8080, every bundled app on its own port (own origin, so absolute paths and service workers work).
+/opt/obos/bin/obos-audio-apply &
+CONFIG=/opt/obos/httpd.conf
+busybox httpd -f -c "$CONFIG" -p 127.0.0.1:8080 -h /opt/obos/www &
+while read -r id port; do
+  [ -d "/opt/obos/apps/$id" ] && busybox httpd -f -c "$CONFIG" -p "127.0.0.1:$port" -h "/opt/obos/apps/$id" &
+done < /opt/obos/apps.list
+wait

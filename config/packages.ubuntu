@@ -1,0 +1,2 @@
+# Ubuntu 24.04 (smoke-test build only: Ubuntu ships Chromium as a snap, so no browser here)
+linux-lowlatency

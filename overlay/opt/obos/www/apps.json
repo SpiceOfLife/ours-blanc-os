@@ -1,0 +1,9 @@
+{
+  "apps": [
+    { "id": "tuner",     "port": 8101, "name": "Tuner",             "subtitle": "Chromatic tuner",           "url": "https://tuner.ours-blanc.app/",     "tint": "#30D158" },
+    { "id": "metronome", "port": 8102, "name": "Polygon Metronome", "subtitle": "Polyrhythm metronome",      "url": "https://metronome.ours-blanc.app/", "tint": "#FF9F0A" },
+    { "id": "bass",      "port": 8103, "name": "PB-100",            "subtitle": "Bass synthesizer · MIDI",   "url": "https://bass.ours-blanc.app/",      "tint": "#0A84FF" },
+    { "id": "vocoder",   "port": 8104, "name": "UNIT-330",          "subtitle": "Vocoder · Mic + MIDI",      "url": "https://vocoder.ours-blanc.app/",   "tint": "#BF5AF2" },
+    { "id": "mimicopi",  "port": 8105, "name": "MIMICOPI",          "subtitle": "Ear-copy practice player",  "url": "https://mimicopi.ours-blanc.app/",  "tint": "#FF375F" }
+  ]
+}

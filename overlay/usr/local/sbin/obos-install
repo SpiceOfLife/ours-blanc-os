@@ -1,0 +1,38 @@
+#!/bin/bash
+# Install ours-blanc OS from the running live system to a disk (internal SSD or another USB stick).
+#   sudo obos-install /dev/sda
+# Everything on the target disk is erased.
+set -euo pipefail
+YES=0
+[ "${1:-}" = --yes ] && { YES=1; shift; }
+DISK=${1:-}
+if [ -z "$DISK" ] || [ ! -b "$DISK" ]; then
+  echo "Usage: obos-install /dev/sdX   (disks:)"; lsblk -dno NAME,SIZE,TRAN,MODEL | sed 's/^/  \/dev\//'; exit 1
+fi
+MEDIUM=/run/live/medium
+[ -f "$MEDIUM/live/obos.id" ] || { echo "Run this from a booted ours-blanc OS live system."; exit 1; }
+if findmnt -no SOURCE "$MEDIUM" | grep -q "^$DISK"; then echo "$DISK is the disk you booted from."; exit 1; fi
+
+echo "This will ERASE ALL DATA on $DISK:"; lsblk "$DISK"
+if [ "$YES" != 1 ]; then read -r -p 'Type ERASE to continue: ' ok; [ "$ok" = ERASE ] || exit 1; fi
+
+case $DISK in *nvme*|*mmcblk*) P=p ;; *) P= ;; esac
+wipefs -a "$DISK"
+parted -s "$DISK" mklabel gpt \
+  mkpart OBOS-EFI fat32 1MiB 3GiB set 1 esp on \
+  mkpart obos-data ext4 3GiB 100%
+udevadm settle
+mkfs.vfat -F 32 -n OBOS-EFI "${DISK}${P}1"
+mkfs.ext4 -F -q -L obos-data "${DISK}${P}2"
+
+T=$(mktemp -d); mount "${DISK}${P}1" "$T"
+mkdir -p "$T/live" "$T/boot/grub"
+cp -v "$MEDIUM"/live/{vmlinuz,initrd.img,filesystem.squashfs,obos.id} "$T/live/"
+cp "$MEDIUM/boot/grub/grub.cfg" "$T/boot/grub/grub.cfg"
+grub-install --target=x86_64-efi --efi-directory="$T" --boot-directory="$T/boot" --removable --no-nvram
+umount "$T"
+
+mount "${DISK}${P}2" "$T"
+printf '/home union\n/var/lib/iwd union\n' > "$T/persistence.conf"
+umount "$T"; rmdir "$T"
+echo "Done. Remove the USB stick and reboot. Your settings and app data are kept on the 'obos-data' partition."

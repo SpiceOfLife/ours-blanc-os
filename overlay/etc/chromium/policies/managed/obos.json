@@ -1,0 +1,44 @@
+{
+ "AudioCaptureAllowed": true,
+ "AudioCaptureAllowedUrls": [
+  "http://127.0.0.1",
+  "https://[*.]ours-blanc.app"
+ ],
+ "VideoCaptureAllowed": false,
+ "AutoplayAllowed": true,
+ "URLBlocklist": [
+  "*"
+ ],
+ "URLAllowlist": [
+  "http://127.0.0.1",
+  "ours-blanc.app",
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+  "chrome-extension://*"
+ ],
+ "BrowserSignin": 0,
+ "SyncDisabled": true,
+ "PasswordManagerEnabled": false,
+ "AutofillAddressEnabled": false,
+ "AutofillCreditCardEnabled": false,
+ "TranslateEnabled": false,
+ "SpellcheckEnabled": false,
+ "MetricsReportingEnabled": false,
+ "SearchSuggestEnabled": false,
+ "BackgroundModeEnabled": false,
+ "DefaultNotificationsSetting": 2,
+ "DefaultGeolocationSetting": 2,
+ "DefaultSensorsSetting": 2,
+ "PromptForDownloadLocation": false,
+ "DownloadDirectory": "/home/musician/Downloads",
+ "HardwareAccelerationModeEnabled": true,
+ "DeveloperToolsAvailability": 2,
+ "BrowserGuestModeEnabled": false,
+ "BrowserAddPersonEnabled": false,
+ "PrintingEnabled": false,
+ "ShowFullUrlsInAddressBar": false,
+ "MediaRouterCastAllowAllIPs": false,
+ "EnableMediaRouter": false,
+ "HighEfficiencyModeEnabled": false,
+ "MemorySaverModeSavings": 0
+}

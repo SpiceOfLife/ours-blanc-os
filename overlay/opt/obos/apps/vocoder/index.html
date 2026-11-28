@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UNIT-330｜ブラウザで使える MIDI ボコーダー（無料）｜ours-blanc</title>
+<meta name="description" content="マイクの声でMIDIシンセを喋らせる16バンド・ボコーダー。MIDIキーボード／画面鍵盤／PCキーボードで演奏、リバーブ・ディレイ付き。ブラウザだけで動作し、音声は送信されません。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ours-blanc">
+<meta property="og:title" content="UNIT-330 — MIDI Vocoder">
+<meta property="og:description" content="マイクの声でMIDIシンセを喋らせる16バンド・ボコーダー。MIDIキーボード／画面鍵盤／PCキーボードで演奏、リバーブ・ディレイ付き。ブラウザだけで動作し、音声は送信されません。">
+<meta property="og:image" content="https://vocoder.ours-blanc.app/og.png">
+<meta property="og:url" content="https://vocoder.ours-blanc.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://vocoder.ours-blanc.app/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0d0e10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d0e10;
+  --panel:#18191c;
+  --panel-raised:#202226;
+  --steel:#2c2e33;
+  --steel-light:#3a3d43;
+  --paper:#ece9e1;
+  --dim:#8b8d93;
+  --green:#4cff7b;
+  --amber:#ffb84d;
+  --red:#ff5c5c;
+  --cyan:#52d9ff;
+  --violet:#b98cff;
+  --teal:#4ce0c0;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(82,217,255,0.05), transparent 60%),
+    radial-gradient(1000px 700px at 100% 0%, rgba(185,140,255,0.05), transparent 55%),
+    var(--ink);
+  color:var(--paper);
+  font-family:'Space Grotesk', sans-serif;
+  min-height:100vh;
+  padding:18px 18px 60px;
+}
+.mono{font-family:'JetBrains Mono', monospace;}
+::selection{background:var(--cyan);color:#0d0e10;}
+
+/* ---------- Layout ---------- */
+.wrap{max-width:1180px;margin:0 auto;}
+
+.hero{
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:22px 26px;margin-bottom:16px;
+  background:linear-gradient(180deg,var(--panel-raised),var(--panel));
+  border:1px solid var(--steel);border-radius:var(--radius);
+  position:relative;overflow:hidden;
+}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(115deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 5px);
+  pointer-events:none;
+}
+.hero-title{display:flex;flex-direction:column;gap:2px;}
+.hero-title h1{
+  margin:0;font-size:30px;font-weight:700;letter-spacing:3px;
+  color:var(--paper);
+  text-shadow:0 0 18px rgba(82,217,255,0.25);
+}
+.hero-title .model{
+  font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--dim);
+}
+.hero-sub{font-size:12px;color:var(--dim);max-width:360px;line-height:1.5;}
+.hero-controls{display:flex;align-items:center;gap:18px;}
+.power-btn{
+  display:flex;align-items:center;gap:10px;
+  background:var(--steel);border:1px solid var(--steel-light);
+  color:var(--paper);font-family:'Space Grotesk';font-weight:600;font-size:13px;letter-spacing:1px;
+  padding:11px 18px;border-radius:8px;cursor:pointer;transition:.15s;
+}
+.power-btn:hover{background:var(--steel-light);}
+.power-btn.on{background:linear-gradient(180deg,#1f3a2a,#173222);border-color:#2e5c3d;color:var(--green);}
+.led{
+  width:9px;height:9px;border-radius:50%;background:#3a1414;
+  box-shadow:inset 0 0 2px rgba(0,0,0,.6);
+  transition:.2s;flex:none;
+}
+.led.on-green{background:var(--green);box-shadow:0 0 8px var(--green),0 0 2px var(--green);}
+.led.on-cyan{background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+.led.on-amber{background:var(--amber);box-shadow:0 0 8px var(--amber);}
+
+/* ---------- Panels ---------- */
+.grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:14px;
+}
+.panel{
+  background-color:var(--panel);
+  background-image:
+    radial-gradient(circle at 12px 12px, #3a3c41 0 2.5px, transparent 3px),
+    radial-gradient(circle at calc(100% - 12px) 12px, #3a3c41 0 2.5px, transparent 3px),
+    radial-gradient(circle at 12px calc(100% - 12px), #3a3c41 0 2.5px, transparent 3px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #3a3c41 0 2.5px, transparent 3px);
+  border:1px solid var(--steel);border-radius:var(--radius);
+  padding:18px 20px 20px;position:relative;
+}
+.panel.full{grid-column:1 / -1;}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--steel);
+}
+.panel-title{
+  font-size:12px;font-weight:700;letter-spacing:3px;color:var(--dim);
+  display:flex;align-items:center;gap:8px;
+}
+.panel-title .idx{color:var(--steel-light);font-family:'JetBrains Mono';}
+.panel-tag{font-size:10px;font-family:'JetBrains Mono';color:var(--dim);letter-spacing:1px;}
+
+.row{display:flex;flex-wrap:wrap;gap:18px 22px;}
+.field{display:flex;flex-direction:column;gap:6px;min-width:140px;flex:1;}
+.field.small{min-width:100px;flex:none;}
+.field label{
+  font-size:10.5px;letter-spacing:1.2px;color:var(--dim);
+  display:flex;justify-content:space-between;text-transform:uppercase;
+}
+.field label .val{color:var(--paper);font-family:'JetBrains Mono';font-weight:500;}
+.field label .val.accent{color:var(--cyan);}
+
+select, .fake-select{
+  background:var(--panel-raised);border:1px solid var(--steel);color:var(--paper);
+  padding:8px 10px;border-radius:6px;font-family:'JetBrains Mono';font-size:12px;
+  outline:none;
+}
+select:focus{border-color:var(--cyan);}
+
+/* range sliders styled as console faders */
+input[type=range]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:26px;background:transparent;cursor:pointer;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:4px;background:linear-gradient(90deg,var(--steel-light),var(--steel));border-radius:3px;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;margin-top:-9px;
+  width:14px;height:22px;border-radius:3px;
+  background:linear-gradient(180deg,#e7e4dc,#b9b6ae);
+  border:1px solid #6c6a65;
+  box-shadow:0 0 0 1px rgba(0,0,0,.4), 0 2px 4px rgba(0,0,0,.5);
+}
+input[type=range]::-moz-range-track{
+  height:4px;background:var(--steel);border-radius:3px;
+}
+input[type=range]::-moz-range-thumb{
+  width:12px;height:20px;border-radius:3px;border:1px solid #6c6a65;
+  background:linear-gradient(180deg,#e7e4dc,#b9b6ae);
+}
+.field.accent-cyan input[type=range]::-webkit-slider-thumb{background:linear-gradient(180deg,#bdf1ff,#52d9ff);border-color:#2ea8cc;}
+.field.accent-teal input[type=range]::-webkit-slider-thumb{background:linear-gradient(180deg,#bff7ea,#4ce0c0);border-color:#2ea88f;}
+.field.accent-violet input[type=range]::-webkit-slider-thumb{background:linear-gradient(180deg,#e3d4ff,#b98cff);border-color:#8a5fe0;}
+.field.accent-amber input[type=range]::-webkit-slider-thumb{background:linear-gradient(180deg,#ffe4bd,#ffb84d);border-color:#cc8a2e;}
+
+.toggle-row{display:flex;align-items:center;gap:8px;}
+.switch{
+  width:38px;height:20px;border-radius:12px;background:var(--steel);position:relative;cursor:pointer;
+  border:1px solid var(--steel-light);flex:none;transition:.15s;
+}
+.switch::after{
+  content:"";position:absolute;top:1px;left:1px;width:16px;height:16px;border-radius:50%;
+  background:#8b8d93;transition:.15s;
+}
+.switch.on{background:#1f3a2a;border-color:#2e5c3d;}
+.switch.on::after{transform:translateX(18px);background:var(--green);box-shadow:0 0 6px var(--green);}
+.switch-label{font-size:11px;color:var(--dim);letter-spacing:1px;text-transform:uppercase;}
+
+button.btn{
+  background:var(--panel-raised);border:1px solid var(--steel);color:var(--paper);
+  padding:8px 14px;border-radius:6px;font-family:'Space Grotesk';font-weight:600;font-size:11.5px;
+  letter-spacing:1px;cursor:pointer;transition:.15s;
+}
+button.btn:hover{border-color:var(--cyan);color:var(--cyan);}
+button.btn.warn:hover{border-color:var(--red);color:var(--red);}
+
+/* meters + scope */
+canvas{display:block;width:100%;border-radius:6px;background:#0a0b0d;border:1px solid var(--steel);}
+.meter-h{width:100%;height:8px;border-radius:4px;background:#0a0b0d;border:1px solid var(--steel);overflow:hidden;position:relative;}
+.meter-h > i{position:absolute;left:0;top:0;bottom:0;width:0%;background:linear-gradient(90deg,var(--green),var(--amber) 80%,var(--red));transition:width .05s linear;}
+
+/* keyboard */
+.kb-wrap{margin-top:14px;user-select:none;}
+.kb-shell{position:relative;height:120px;background:#0a0b0d;border:1px solid var(--steel);border-radius:8px;padding:6px;overflow:hidden;}
+.kb-white-row{display:flex;height:100%;gap:2px;}
+.wkey{
+  flex:1;background:linear-gradient(180deg,#f3f1ea,#d9d6cc);border-radius:0 0 4px 4px;
+  border:1px solid #999691;position:relative;cursor:pointer;
+}
+.wkey.active{background:linear-gradient(180deg,var(--cyan),#2ea8cc);}
+.bkey{
+  position:absolute;top:0;width:5.5%;height:62%;background:linear-gradient(180deg,#2a2b2e,#111214);
+  border:1px solid #000;border-radius:0 0 3px 3px;cursor:pointer;z-index:2;
+}
+.bkey.active{background:linear-gradient(180deg,var(--violet),#8a5fe0);}
+.kb-hint{margin-top:8px;font-size:10.5px;color:var(--dim);font-family:'JetBrains Mono';letter-spacing:.5px;}
+.kb-octave{display:flex;gap:6px;align-items:center;}
+
+/* band meter labels */
+.band-legend{display:flex;justify-content:space-between;margin-top:6px;font-size:9px;color:var(--dim);font-family:'JetBrains Mono';}
+
+footer{max-width:1180px;margin:22px auto 0;color:var(--dim);font-size:11px;line-height:1.7;padding:0 6px;}
+footer b{color:var(--paper);}
+a{color:var(--cyan);}
+
+@media(max-width:860px){
+  .grid{grid-template-columns:1fr;}
+  .hero{flex-direction:column;align-items:flex-start;}
+}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","@id":"https://vocoder.ours-blanc.app/#app","name":"UNIT-330 MIDI Vocoder","alternateName":"UNIT-330","url":"https://vocoder.ours-blanc.app/","description":"マイクの声でMIDIシンセを喋らせる16バンド・ボコーダー。MIDIキーボード／画面鍵盤／PCキーボードで演奏、リバーブ・ディレイ付き。ブラウザだけで動作し、音声は送信されません。","image":"https://vocoder.ours-blanc.app/og.png","inLanguage":"ja","applicationCategory":"MultimediaApplication","operatingSystem":"Web ブラウザ（iPhone / iPad / Android / Windows / macOS）","browserRequirements":"Requires JavaScript. Requires HTML5.","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"featureList":["8〜24バンドのボコーダー","Web MIDI 対応・画面鍵盤","リバーブ・ディレイ"],"publisher":{"@type":"Organization","@id":"https://ours-blanc.app/#org","name":"ours-blanc","url":"https://ours-blanc.app/","logo":"https://ours-blanc.app/og.png"},"author":{"@type":"Person","@id":"https://yusuke-omura.pages.dev/#person","name":"大村優介","alternateName":"Yusuke Omura","url":"https://yusuke-omura.pages.dev/","jobTitle":"ジャズピアニスト・作編曲家・ソフトウェアエンジニア","sameAs":["https://www.youtube.com/@yusukemusic0726","https://www.instagram.com/___yusukeomura___/","https://github.com/SpiceOfLife"]}}</script>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="hero-title">
+      <h1>UNIT‑330</h1>
+      <div class="model mono">16‑BAND MIDI VOCODER · MOD/CARRIER SYNTHESIS</div>
+      <div class="hero-sub">マイク（モジュレーター）とMIDIキーボード（キャリア）を掛け合わせるボコーダー。まず下の START を押してマイクを許可してください。</div>
+    </div>
+    <div class="hero-controls">
+      <div class="field small" style="min-width:110px;">
+        <label>MASTER <span class="val" id="masterVal">90</span></label>
+        <input type="range" id="masterVolume" min="0" max="1.5" step="0.01" value="0.9">
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+        <div class="toggle-row"><span class="led" id="powerLed"></span><span class="switch-label">POWER</span></div>
+        <button class="power-btn" id="startBtn">START AUDIO</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- MODULATOR -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title"><span class="idx">01</span> MODULATOR — MIC IN</div>
+        <span class="panel-tag mono" id="micStatus">NO INPUT</span>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>INPUT GAIN <span class="val" id="inGainVal">1.50x</span></label>
+          <input type="range" id="inputGain" min="0" max="5" step="0.01" value="1.5">
+        </div>
+        <div class="field accent-teal">
+          <label>CLARITY (SIBILANCE MIX) <span class="val accent" id="clarityVal">0.15</span></label>
+          <input type="range" id="claritySlider" min="0" max="1" step="0.01" value="0.15">
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <div class="field">
+          <label>INPUT LEVEL</label>
+          <div class="meter-h"><i id="inputMeter"></i></div>
+        </div>
+        <div class="field small">
+          <label style="opacity:0;">.</label>
+          <button class="btn" id="testModBtn">▶ TEST MODULATOR (NOISE)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARRIER -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title"><span class="idx">02</span> CARRIER — MIDI SYNTH</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="led" id="midiLed"></span><span class="panel-tag mono" id="midiStatus">SCANNING…</span>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>MIDI DEVICE</label>
+          <select id="midiSelect"><option>—</option></select>
+        </div>
+        <div class="field small">
+          <label>WAVEFORM</label>
+          <select id="waveformSelect">
+            <option value="sawtooth" selected>SAWTOOTH</option>
+            <option value="square">SQUARE</option>
+            <option value="triangle">TRIANGLE</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <div class="field small">
+          <label>VOICES <span class="val" id="unisonVal">2</span></label>
+          <input type="range" id="unisonSlider" min="1" max="3" step="1" value="2">
+        </div>
+        <div class="field small">
+          <label>DETUNE <span class="val" id="detuneVal">12c</span></label>
+          <input type="range" id="detuneSlider" min="0" max="40" step="1" value="12">
+        </div>
+        <div class="field small">
+          <label>ATTACK <span class="val" id="attackVal">20ms</span></label>
+          <input type="range" id="attackSlider" min="0.001" max="0.5" step="0.001" value="0.02">
+        </div>
+        <div class="field small">
+          <label>RELEASE <span class="val" id="releaseVal">150ms</span></label>
+          <input type="range" id="releaseSlider" min="0.02" max="2" step="0.01" value="0.15">
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;align-items:center;">
+        <div class="toggle-row" id="droneToggleWrap"><div class="switch" id="droneToggle"></div><span class="switch-label">DRONE CARRIER (no MIDI needed)</span></div>
+        <button class="btn warn" id="panicBtn" style="margin-left:auto;">PANIC / ALL NOTES OFF</button>
+      </div>
+
+      <div class="kb-wrap">
+        <div class="kb-shell"><div class="kb-white-row" id="kbWhiteRow"></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <div class="kb-hint">PC KEYBOARD: A W S E D F T G Y H U J K = C4〜 &nbsp;|&nbsp; Z / X = OCTAVE −/+</div>
+          <div class="kb-octave"><button class="btn" id="octDown">OCT −</button><span class="mono" id="octVal" style="font-size:11px;color:var(--dim);">0</span><button class="btn" id="octUp">OCT +</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOCODER CORE -->
+    <div class="panel full">
+      <div class="panel-head">
+        <div class="panel-title"><span class="idx">03</span> VOCODER CORE — BAND ANALYSIS</div>
+        <span class="panel-tag mono">MOD × CARRIER → SUM</span>
+      </div>
+      <div class="row">
+        <div class="field small">
+          <label>BANDS</label>
+          <select id="bandCountSelect">
+            <option value="8">8</option>
+            <option value="16" selected>16</option>
+            <option value="24">24</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>BAND Q (RESONANCE) <span class="val" id="qVal">8.0</span></label>
+          <input type="range" id="qSlider" min="1" max="20" step="0.5" value="8">
+        </div>
+        <div class="field">
+          <label>ENVELOPE SPEED <span class="val" id="responseVal">25Hz</span></label>
+          <input type="range" id="responseSlider" min="5" max="100" step="1" value="25">
+        </div>
+        <div class="field accent-cyan">
+          <label>VOCODER LEVEL <span class="val accent" id="vocLevelVal">4.0</span></label>
+          <input type="range" id="vocoderLevelSlider" min="1" max="10" step="0.1" value="4">
+        </div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <canvas id="bandCanvas" height="130"></canvas>
+        <div class="band-legend"><span>80 Hz</span><span>SPECTRAL BANDS</span><span>7 kHz</span></div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <canvas id="scopeCanvas" height="70"></canvas>
+        <div class="band-legend"><span>OUTPUT SCOPE</span><span id="scopeState">IDLE</span></div>
+      </div>
+    </div>
+
+    <!-- EFFECTS -->
+    <div class="panel full">
+      <div class="panel-head">
+        <div class="panel-title"><span class="idx">04</span> EFFECTS SEND</div>
+        <span class="panel-tag mono">REVERB · DELAY</span>
+      </div>
+      <div class="row">
+        <div class="field small">
+          <label>REVERB</label>
+          <div class="toggle-row"><div class="switch on" id="reverbToggle"></div><span class="switch-label">ON</span></div>
+        </div>
+        <div class="field accent-teal">
+          <label>MIX <span class="val accent" id="reverbMixVal">0.25</span></label>
+          <input type="range" id="reverbMixSlider" min="0" max="1" step="0.01" value="0.25">
+        </div>
+        <div class="field accent-teal">
+          <label>DECAY TIME <span class="val accent" id="reverbDecayVal">2.5s</span></label>
+          <input type="range" id="reverbDecaySlider" min="0.5" max="6" step="0.1" value="2.5">
+        </div>
+      </div>
+      <div class="row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--steel);">
+        <div class="field small">
+          <label>DELAY</label>
+          <div class="toggle-row"><div class="switch on" id="delayToggle"></div><span class="switch-label">ON</span></div>
+        </div>
+        <div class="field accent-violet">
+          <label>MIX <span class="val accent" id="delayMixVal">0.25</span></label>
+          <input type="range" id="delayMixSlider" min="0" max="1" step="0.01" value="0.25">
+        </div>
+        <div class="field accent-violet">
+          <label>TIME <span class="val accent" id="delayTimeVal">320ms</span></label>
+          <input type="range" id="delayTimeSlider" min="0.02" max="1.0" step="0.01" value="0.32">
+        </div>
+        <div class="field accent-violet">
+          <label>FEEDBACK <span class="val accent" id="delayFbVal">0.35</span></label>
+          <input type="range" id="delayFbSlider" min="0" max="0.9" step="0.01" value="0.35">
+        </div>
+        <div class="field accent-violet">
+          <label>TONE <span class="val accent" id="delayToneVal">3000Hz</span></label>
+          <input type="range" id="delayToneSlider" min="500" max="8000" step="10" value="3000">
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <b>使い方 / Notes</b> — ① START AUDIO でマイク許可 → ② MIDIキーボードを接続（自動検出）、なければ画面上の鍵盤 / PCキーボードで演奏 → ③ マイクに向かって話すと、その声の抑揚でキャリア（MIDI音源）が「喋る」ようにフィルタリングされます。<br>
+    Web MIDI API は現状 <b>Chrome / Edge</b>系ブラウザのみ対応（Safari/Firefox非対応）。マイクとMIDIの利用には <b>HTTPS またはローカルサーバー</b>（file://では動作しない場合があります）での実行を推奨します。<br>UNIT-330 は <a href="https://ours-blanc.app/">ours-blanc</a> のアプリです。マイクの音声は端末の外に送信されません。<br><span class="maker">つくった人：<a href="https://yusuke-omura.pages.dev/" rel="author">大村優介</a>（ジャズピアニスト） · <a href="https://www.youtube.com/@yusukemusic0726" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/___yusukeomura___/" target="_blank" rel="noopener">Instagram</a> · <a href="https://yusuke-omura.pages.dev/live" rel="noopener">ライブ情報</a></span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ===================== DOM =====================
+  const $ = id => document.getElementById(id);
+  const startBtn = $('startBtn');
+  const powerLed = $('powerLed');
+  const masterVolume = $('masterVolume');
+  const masterVal = $('masterVal');
+
+  const micStatus = $('micStatus');
+  const inputGain = $('inputGain');
+  const inGainVal = $('inGainVal');
+  const claritySlider = $('claritySlider');
+  const clarityVal = $('clarityVal');
+  const inputMeter = $('inputMeter');
+  const testModBtn = $('testModBtn');
+
+  const midiSelect = $('midiSelect');
+  const midiStatus = $('midiStatus');
+  const midiLed = $('midiLed');
+  const waveformSelect = $('waveformSelect');
+  const unisonSlider = $('unisonSlider'), unisonVal = $('unisonVal');
+  const detuneSlider = $('detuneSlider'), detuneVal = $('detuneVal');
+  const attackSlider = $('attackSlider'), attackVal = $('attackVal');
+  const releaseSlider = $('releaseSlider'), releaseVal = $('releaseVal');
+  const droneToggle = $('droneToggle');
+  const panicBtn = $('panicBtn');
+  const kbWhiteRow = $('kbWhiteRow');
+  const octDown = $('octDown'), octUp = $('octUp'), octVal = $('octVal');
+
+  const bandCountSelect = $('bandCountSelect');
+  const qSlider = $('qSlider'), qVal = $('qVal');
+  const responseSlider = $('responseSlider'), responseVal = $('responseVal');
+  const vocoderLevelSlider = $('vocoderLevelSlider'), vocLevelVal = $('vocLevelVal');
+  const bandCanvas = $('bandCanvas');
+  const scopeCanvas = $('scopeCanvas');
+  const scopeState = $('scopeState');
+
+  const reverbToggle = $('reverbToggle');
+  const reverbMixSlider = $('reverbMixSlider'), reverbMixVal = $('reverbMixVal');
+  const reverbDecaySlider = $('reverbDecaySlider'), reverbDecayVal = $('reverbDecayVal');
+  const delayToggle = $('delayToggle');
+  const delayMixSlider = $('delayMixSlider'), delayMixVal = $('delayMixVal');
+  const delayTimeSlider = $('delayTimeSlider'), delayTimeVal = $('delayTimeVal');
+  const delayFbSlider = $('delayFbSlider'), delayFbVal = $('delayFbVal');
+  const delayToneSlider = $('delayToneSlider'), delayToneVal = $('delayToneVal');
+
+  // ===================== STATE =====================
+  let audioCtx = null;
+  let running = false;
+  let bandNodes = [];
+  let activeVoices = new Map();
+  let octaveOffset = 0;
+  const pressedComputerKeys = new Set();
+
+  // audio graph node refs (created in buildGraph)
+  let micGain, clarityHP, clarityGain, carrierBus, vocoderSum, softClip,
+      preFX, dryGain, delayNode, delayFeedbackFilter, delayFeedbackGain, delayWet,
+      convolver, reverbWet, masterGain, masterAnalyser, inputAnalyser, noiseBuffer;
+
+  // ===================== HELPERS =====================
+  function midiToFreq(n){ return 440 * Math.pow(2, (n - 69) / 12); }
+
+  function bandFrequencies(n, minF = 90, maxF = 7000){
+    const freqs = [];
+    for(let i = 0; i < n; i++){
+      const t = i / (n - 1);
+      freqs.push(minF * Math.pow(maxF / minF, t));
+    }
+    return freqs;
+  }
+
+  function makeAbsCurve(){
+    const n = 1024; const curve = new Float32Array(n);
+    for(let i = 0; i < n; i++){ const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.abs(x); }
+    return curve;
+  }
+  function makeSoftClipCurve(amount = 3){
+    const n = 1024; const curve = new Float32Array(n);
+    const norm = Math.tanh(amount);
+    for(let i = 0; i < n; i++){ const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(amount * x) / norm; }
+    return curve;
+  }
+  function buildImpulseResponse(duration, decay){
+    const rate = audioCtx.sampleRate;
+    const length = Math.max(1, Math.floor(rate * duration));
+    const impulse = audioCtx.createBuffer(2, length, rate);
+    for(let ch = 0; ch < 2; ch++){
+      const data = impulse.getChannelData(ch);
+      for(let i = 0; i < length; i++){
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+      }
+    }
+    return impulse;
+  }
+  function buildNoiseBuffer(){
+    const len = audioCtx.sampleRate * 2;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  // ===================== GRAPH SETUP =====================
+  async function initAudio(){
+    if(running) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    await audioCtx.resume();
+
+    // --- mic input ---
+    micGain = audioCtx.createGain();
+    micGain.gain.value = parseFloat(inputGain.value);
+
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+      });
+      const micSource = audioCtx.createMediaStreamSource(stream);
+      micSource.connect(micGain);
+      micStatus.textContent = 'MIC LIVE';
+    }catch(err){
+      micStatus.textContent = 'MIC BLOCKED — USE TEST MODULATOR';
+    }
+
+    inputAnalyser = audioCtx.createAnalyser();
+    inputAnalyser.fftSize = 256;
+    micGain.connect(inputAnalyser);
+
+    // clarity / sibilance send
+    clarityHP = audioCtx.createBiquadFilter();
+    clarityHP.type = 'highpass'; clarityHP.frequency.value = 2500;
+    clarityGain = audioCtx.createGain();
+    clarityGain.gain.value = parseFloat(claritySlider.value);
+    micGain.connect(clarityHP); clarityHP.connect(clarityGain);
+
+    // carrier bus (synth voices sum here)
+    carrierBus = audioCtx.createGain();
+    carrierBus.gain.value = 1.0;
+
+    // vocoder sum + makeup + softclip
+    vocoderSum = audioCtx.createGain(); vocoderSum.gain.value = 1.0;
+    softClip = audioCtx.createWaveShaper(); softClip.curve = makeSoftClipCurve(2.2); softClip.oversample = '2x';
+    vocoderSum.connect(softClip);
+
+    // pre-FX bus
+    preFX = audioCtx.createGain(); preFX.gain.value = 1.0;
+    softClip.connect(preFX);
+    clarityGain.connect(preFX);
+
+    // dry path
+    dryGain = audioCtx.createGain(); dryGain.gain.value = 1.0;
+    preFX.connect(dryGain);
+
+    // delay path
+    delayNode = audioCtx.createDelay(2.0);
+    delayNode.delayTime.value = parseFloat(delayTimeSlider.value);
+    delayFeedbackFilter = audioCtx.createBiquadFilter();
+    delayFeedbackFilter.type = 'lowpass';
+    delayFeedbackFilter.frequency.value = parseFloat(delayToneSlider.value);
+    delayFeedbackGain = audioCtx.createGain();
+    delayFeedbackGain.gain.value = parseFloat(delayFbSlider.value);
+    delayWet = audioCtx.createGain();
+    delayWet.gain.value = delayToggle.classList.contains('on') ? parseFloat(delayMixSlider.value) : 0;
+
+    preFX.connect(delayNode);
+    delayNode.connect(delayFeedbackFilter);
+    delayFeedbackFilter.connect(delayFeedbackGain);
+    delayFeedbackGain.connect(delayNode);
+    delayNode.connect(delayWet);
+
+    // reverb path
+    convolver = audioCtx.createConvolver();
+    convolver.buffer = buildImpulseResponse(parseFloat(reverbDecaySlider.value), 2.0);
+    reverbWet = audioCtx.createGain();
+    reverbWet.gain.value = reverbToggle.classList.contains('on') ? parseFloat(reverbMixSlider.value) : 0;
+    preFX.connect(convolver);
+    convolver.connect(reverbWet);
+
+    // master bus
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = parseFloat(masterVolume.value);
+    dryGain.connect(masterGain);
+    delayWet.connect(masterGain);
+    reverbWet.connect(masterGain);
+
+    masterAnalyser = audioCtx.createAnalyser();
+    masterAnalyser.fftSize = 1024;
+    masterGain.connect(masterAnalyser);
+    masterAnalyser.connect(audioCtx.destination);
+
+    noiseBuffer = buildNoiseBuffer();
+
+    buildBands();
+    running = true;
+    startBtn.textContent = 'RUNNING';
+    startBtn.classList.add('on');
+    powerLed.classList.add('on-green');
+    scopeState.textContent = 'LIVE';
+
+    if(droneToggle.classList.contains('on')) startDrone();
+  }
+
+  function buildBands(){
+    bandNodes.forEach(b => {
+      [b.modBP,b.rect,b.env,b.envGain,b.carBP,b.carGain,b.analyser].forEach(n => { try{ n.disconnect(); }catch(e){} });
+    });
+    bandNodes = [];
+    const n = parseInt(bandCountSelect.value, 10);
+    const q = parseFloat(qSlider.value);
+    const respHz = parseFloat(responseSlider.value);
+    const vocLevel = parseFloat(vocoderLevelSlider.value);
+    const absCurve = makeAbsCurve();
+    const freqs = bandFrequencies(n);
+
+    freqs.forEach(f => {
+      const modBP = audioCtx.createBiquadFilter(); modBP.type = 'bandpass'; modBP.frequency.value = f; modBP.Q.value = q;
+      const rect = audioCtx.createWaveShaper(); rect.curve = absCurve;
+      const env = audioCtx.createBiquadFilter(); env.type = 'lowpass'; env.frequency.value = respHz;
+      const envGain = audioCtx.createGain(); envGain.gain.value = vocLevel;
+      const carBP = audioCtx.createBiquadFilter(); carBP.type = 'bandpass'; carBP.frequency.value = f; carBP.Q.value = q;
+      const carGain = audioCtx.createGain(); carGain.gain.value = 0;
+      const analyser = audioCtx.createAnalyser(); analyser.fftSize = 32;
+
+      micGain.connect(modBP);
+      modBP.connect(rect); rect.connect(env); env.connect(envGain);
+      envGain.connect(carGain.gain);
+      envGain.connect(analyser);
+
+      carrierBus.connect(carBP);
+      carBP.connect(carGain);
+      carGain.connect(vocoderSum);
+
+      bandNodes.push({ modBP, rect, env, envGain, carBP, carGain, analyser, freq: f });
+    });
+  }
+
+  // ===================== SYNTH VOICES =====================
+  function noteOn(note, velocity){
+    if(!running) return;
+    if(activeVoices.has(note)) noteOff(note, true);
+    const voiceGain = audioCtx.createGain();
+    voiceGain.gain.value = 0;
+    voiceGain.connect(carrierBus);
+
+    const unison = parseInt(unisonSlider.value, 10);
+    const detuneAmt = parseFloat(detuneSlider.value);
+    const oscs = [];
+    for(let v = 0; v < unison; v++){
+      const osc = audioCtx.createOscillator();
+      osc.type = waveformSelect.value;
+      osc.frequency.value = midiToFreq(note);
+      osc.detune.value = unison === 1 ? 0 : (v - (unison - 1) / 2) * detuneAmt;
+      osc.connect(voiceGain);
+      osc.start();
+      oscs.push(osc);
+    }
+    const now = audioCtx.currentTime;
+    const attack = parseFloat(attackSlider.value);
+    const peak = Math.max(0.05, (velocity || 100) / 127);
+    voiceGain.gain.cancelScheduledValues(now);
+    voiceGain.gain.setValueAtTime(0, now);
+    voiceGain.gain.linearRampToValueAtTime(peak, now + attack);
+    activeVoices.set(note, { oscs, voiceGain });
+    flashLed(midiLed);
+    highlightKey(note, true);
+  }
+
+  function noteOff(note, retrigger){
+    const v = activeVoices.get(note);
+    if(!v) return;
+    const now = audioCtx.currentTime;
+    const release = parseFloat(releaseSlider.value);
+    v.voiceGain.gain.cancelScheduledValues(now);
+    v.voiceGain.gain.setValueAtTime(v.voiceGain.gain.value, now);
+    v.voiceGain.gain.linearRampToValueAtTime(0, now + release);
+    v.oscs.forEach(o => { try{ o.stop(now + release + 0.05); }catch(e){} });
+    activeVoices.delete(note);
+    if(!retrigger) highlightKey(note, false);
+  }
+
+  function panic(){
+    activeVoices.forEach((v, note) => noteOff(note));
+  }
+
+  // drone: sustained chord fallback carrier
+  const DRONE_NOTES = [48, 52, 55, 60];
+  function startDrone(){ DRONE_NOTES.forEach(n => noteOn(n, 90)); }
+  function stopDrone(){ DRONE_NOTES.forEach(n => noteOff(n)); }
+
+  // ===================== MIDI =====================
+  async function initMIDI(){
+    if(!navigator.requestMIDIAccess){
+      midiStatus.textContent = 'WEB MIDI 非対応ブラウザ';
+      midiSelect.innerHTML = '<option>Chrome/Edgeをご利用ください</option>';
+      return;
+    }
+    try{
+      const access = await navigator.requestMIDIAccess();
+      populateMIDI(access);
+      access.onstatechange = () => populateMIDI(access);
+    }catch(e){
+      midiStatus.textContent = 'MIDIアクセス拒否';
+    }
+  }
+  function populateMIDI(access){
+    const inputs = [...access.inputs.values()];
+    midiSelect.innerHTML = '';
+    if(inputs.length === 0){
+      midiSelect.innerHTML = '<option>デバイス未検出</option>';
+      midiStatus.textContent = 'NO DEVICE — VIRTUAL KB OK';
+    }else{
+      inputs.forEach(inp => {
+        const opt = document.createElement('option');
+        opt.textContent = inp.name; midiSelect.appendChild(opt);
+        inp.onmidimessage = handleMIDIMessage;
+      });
+      midiStatus.textContent = inputs.length + ' DEVICE(S) CONNECTED';
+    }
+  }
+  function handleMIDIMessage(e){
+    const [status, d1, d2] = e.data;
+    const cmd = status & 0xf0;
+    if(cmd === 0x90 && d2 > 0) noteOn(d1, d2);
+    else if(cmd === 0x80 || (cmd === 0x90 && d2 === 0)) noteOff(d1);
+    else flashLed(midiLed);
+  }
+
+  // ===================== VIRTUAL KEYBOARD =====================
+  const KB_START = 48; // C3
+  const whiteOffsets = [0,2,4,5,7,9,11];
+  const blackMap = {1:0, 3:1, 6:3, 8:4, 10:5}; // offset -> whiteIndex before it (within octave)
+  let keyElems = {};
+
+  function buildKeyboard(){
+    kbWhiteRow.innerHTML = '';
+    keyElems = {};
+    const octaves = 2;
+    const whiteKeys = [];
+    for(let o = 0; o < octaves; o++) whiteOffsets.forEach(off => whiteKeys.push(KB_START + o*12 + off));
+
+    whiteKeys.forEach(note => {
+      const el = document.createElement('div');
+      el.className = 'wkey';
+      attachKeyEvents(el, note);
+      kbWhiteRow.appendChild(el);
+      keyElems[note] = el;
+    });
+
+    requestAnimationFrame(() => {
+      const whiteWidth = kbWhiteRow.clientWidth / whiteKeys.length;
+      for(let o = 0; o < octaves; o++){
+        Object.keys(blackMap).forEach(offStr => {
+          const off = parseInt(offStr, 10);
+          const note = KB_START + o*12 + off;
+          const whiteIdx = o*7 + blackMap[off];
+          const el = document.createElement('div');
+          el.className = 'bkey';
+          el.style.left = (whiteWidth * (whiteIdx+1) - (whiteWidth*0.275)) + 'px';
+          el.style.width = (whiteWidth*0.55) + 'px';
+          attachKeyEvents(el, note);
+          kbWhiteRow.parentElement.appendChild(el);
+          keyElems[note] = el;
+        });
+      }
+    });
+  }
+  function attachKeyEvents(el, baseNote){
+    const getNote = () => baseNote + octaveOffset*12;
+    el.addEventListener('pointerdown', ev => { ev.preventDefault(); if(!running) return; noteOn(getNote(), 100); });
+    el.addEventListener('pointerup', () => noteOff(getNote()));
+    el.addEventListener('pointerleave', () => noteOff(getNote()));
+  }
+  function highlightKey(note, on){
+    const base = note - octaveOffset*12;
+    const el = keyElems[base];
+    if(el) el.classList.toggle('active', on);
+  }
+
+  // computer keyboard mapping
+  const KEYMAP = { 'a':0,'w':1,'s':2,'e':3,'d':4,'f':5,'t':6,'g':7,'y':8,'h':9,'u':10,'j':11,'k':12,'o':13,'l':14,'p':15,';':16 };
+  window.addEventListener('keydown', e => {
+    if(e.repeat) return;
+    const k = e.key.toLowerCase();
+    if(k === 'z'){ shiftOctave(-1); return; }
+    if(k === 'x'){ shiftOctave(1); return; }
+    if(KEYMAP.hasOwnProperty(k) && !pressedComputerKeys.has(k)){
+      pressedComputerKeys.add(k);
+      noteOn(KB_START + KEYMAP[k] + octaveOffset*12, 100);
+    }
+  });
+  window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if(KEYMAP.hasOwnProperty(k)){
+      pressedComputerKeys.delete(k);
+      noteOff(KB_START + KEYMAP[k] + octaveOffset*12);
+    }
+  });
+  function shiftOctave(dir){
+    octaveOffset = Math.max(-3, Math.min(3, octaveOffset + dir));
+    octVal.textContent = (octaveOffset > 0 ? '+' : '') + octaveOffset;
+  }
+
+  // ===================== UI WIRING =====================
+  function flashLed(el){
+    el.classList.add('on-cyan');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('on-cyan'), 120);
+  }
+
+  startBtn.addEventListener('click', initAudio);
+
+  masterVolume.addEventListener('input', () => {
+    masterVal.textContent = Math.round(masterVolume.value*100);
+    if(masterGain) masterGain.gain.value = parseFloat(masterVolume.value);
+  });
+
+  inputGain.addEventListener('input', () => {
+    inGainVal.textContent = parseFloat(inputGain.value).toFixed(2) + 'x';
+    if(micGain) micGain.gain.value = parseFloat(inputGain.value);
+  });
+  claritySlider.addEventListener('input', () => {
+    clarityVal.textContent = parseFloat(claritySlider.value).toFixed(2);
+    if(clarityGain) clarityGain.gain.value = parseFloat(claritySlider.value);
+  });
+  testModBtn.addEventListener('click', () => {
+    if(!running || !noiseBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const g = audioCtx.createGain(); g.gain.value = 0.6;
+    src.connect(g); g.connect(micGain);
+    src.start();
+    src.stop(audioCtx.currentTime + 2.2);
+  });
+
+  waveformSelect.addEventListener('change', () => {});
+  unisonSlider.addEventListener('input', () => unisonVal.textContent = unisonSlider.value);
+  detuneSlider.addEventListener('input', () => detuneVal.textContent = detuneSlider.value + 'c');
+  attackSlider.addEventListener('input', () => attackVal.textContent = Math.round(attackSlider.value*1000) + 'ms');
+  releaseSlider.addEventListener('input', () => releaseVal.textContent = Math.round(releaseSlider.value*1000) + 'ms');
+
+  droneToggle.addEventListener('click', () => {
+    droneToggle.classList.toggle('on');
+    if(!running) return;
+    droneToggle.classList.contains('on') ? startDrone() : stopDrone();
+  });
+  panicBtn.addEventListener('click', panic);
+  octDown.addEventListener('click', () => shiftOctave(-1));
+  octUp.addEventListener('click', () => shiftOctave(1));
+
+  bandCountSelect.addEventListener('change', () => { if(running) buildBands(); });
+  qSlider.addEventListener('input', () => {
+    qVal.textContent = parseFloat(qSlider.value).toFixed(1);
+    bandNodes.forEach(b => { b.modBP.Q.value = parseFloat(qSlider.value); b.carBP.Q.value = parseFloat(qSlider.value); });
+  });
+  responseSlider.addEventListener('input', () => {
+    responseVal.textContent = responseSlider.value + 'Hz';
+    bandNodes.forEach(b => b.env.frequency.value = parseFloat(responseSlider.value));
+  });
+  vocoderLevelSlider.addEventListener('input', () => {
+    vocLevelVal.textContent = parseFloat(vocoderLevelSlider.value).toFixed(1);
+    bandNodes.forEach(b => b.envGain.gain.value = parseFloat(vocoderLevelSlider.value));
+  });
+
+  reverbToggle.addEventListener('click', () => {
+    reverbToggle.classList.toggle('on');
+    if(reverbWet) reverbWet.gain.value = reverbToggle.classList.contains('on') ? parseFloat(reverbMixSlider.value) : 0;
+  });
+  reverbMixSlider.addEventListener('input', () => {
+    reverbMixVal.textContent = parseFloat(reverbMixSlider.value).toFixed(2);
+    if(reverbWet && reverbToggle.classList.contains('on')) reverbWet.gain.value = parseFloat(reverbMixSlider.value);
+  });
+  reverbDecaySlider.addEventListener('change', () => {
+    if(convolver) convolver.buffer = buildImpulseResponse(parseFloat(reverbDecaySlider.value), 2.0);
+  });
+  reverbDecaySlider.addEventListener('input', () => reverbDecayVal.textContent = parseFloat(reverbDecaySlider.value).toFixed(1) + 's');
+
+  delayToggle.addEventListener('click', () => {
+    delayToggle.classList.toggle('on');
+    if(delayWet) delayWet.gain.value = delayToggle.classList.contains('on') ? parseFloat(delayMixSlider.value) : 0;
+  });
+  delayMixSlider.addEventListener('input', () => {
+    delayMixVal.textContent = parseFloat(delayMixSlider.value).toFixed(2);
+    if(delayWet && delayToggle.classList.contains('on')) delayWet.gain.value = parseFloat(delayMixSlider.value);
+  });
+  delayTimeSlider.addEventListener('input', () => {
+    delayTimeVal.textContent = Math.round(delayTimeSlider.value*1000) + 'ms';
+    if(delayNode) delayNode.delayTime.linearRampToValueAtTime(parseFloat(delayTimeSlider.value), audioCtx.currentTime + 0.05);
+  });
+  delayFbSlider.addEventListener('input', () => {
+    delayFbVal.textContent = parseFloat(delayFbSlider.value).toFixed(2);
+    if(delayFeedbackGain) delayFeedbackGain.gain.value = parseFloat(delayFbSlider.value);
+  });
+  delayToneSlider.addEventListener('input', () => {
+    delayToneVal.textContent = Math.round(delayToneSlider.value) + 'Hz';
+    if(delayFeedbackFilter) delayFeedbackFilter.frequency.value = parseFloat(delayToneSlider.value);
+  });
+
+  // ===================== VISUALIZATION =====================
+  function fitCanvas(c){
+    const dpr = window.devicePixelRatio || 1;
+    const rect = c.getBoundingClientRect();
+    c.width = Math.max(1, rect.width * dpr);
+    c.height = Math.max(1, (c.height ? c.getAttribute('height') : 100) * dpr) || rect.height*dpr;
+  }
+
+  function drawBandMeters(){
+    const ctx = bandCanvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = bandCanvas.getBoundingClientRect();
+    const w = rect.width, h = 130;
+    if(bandCanvas.width !== Math.floor(w*dpr)){ bandCanvas.width = w*dpr; bandCanvas.height = h*dpr; }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+
+    const n = bandNodes.length || 1;
+    const gap = 4;
+    const colW = (w - gap*(n+1)) / n;
+    const segs = 12, segGap = 2;
+    const segH = (h - 8 - segGap*(segs-1)) / segs;
+    const buf = new Float32Array(32);
+
+    bandNodes.forEach((b, i) => {
+      b.analyser.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for(let k=0;k<buf.length;k++) peak = Math.max(peak, Math.abs(buf[k]));
+      let level = Math.min(1, peak * 1.4);
+      const x = gap + i*(colW+gap);
+      const lit = Math.round(level * segs);
+      for(let s=0; s<segs; s++){
+        const y = h - 4 - (s+1)*(segH+segGap) + segGap;
+        let color = '#232529';
+        if(s < lit){
+          if(s < segs*0.6) color = '#4cff7b';
+          else if(s < segs*0.85) color = '#ffb84d';
+          else color = '#ff5c5c';
+        }
+        ctx.fillStyle = color;
+        if(s < lit){ ctx.shadowColor = color; ctx.shadowBlur = 4; } else { ctx.shadowBlur = 0; }
+        ctx.fillRect(x, y, colW, segH);
+      }
+    });
+    ctx.shadowBlur = 0;
+  }
+
+  function drawScope(){
+    const ctx = scopeCanvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = scopeCanvas.getBoundingClientRect();
+    const w = rect.width, h = 70;
+    if(scopeCanvas.width !== Math.floor(w*dpr)){ scopeCanvas.width = w*dpr; scopeCanvas.height = h*dpr; }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for(let gx=0; gx<w; gx+=w/16){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,h); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0,h/2); ctx.lineTo(w,h/2); ctx.stroke();
+
+    if(!masterAnalyser) return;
+    const data = new Uint8Array(masterAnalyser.fftSize);
+    masterAnalyser.getByteTimeDomainData(data);
+    ctx.strokeStyle = '#52d9ff';
+    ctx.lineWidth = 1.6;
+    ctx.shadowColor = '#52d9ff';
+    ctx.shadowBlur = 5;
+    ctx.beginPath();
+    const step = w / data.length;
+    for(let i=0;i<data.length;i++){
+      const v = data[i]/128 - 1;
+      const y = h/2 + v*(h/2-4);
+      const x = i*step;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  function drawInputMeter(){
+    if(!inputAnalyser) return;
+    const data = new Uint8Array(inputAnalyser.fftSize);
+    inputAnalyser.getByteTimeDomainData(data);
+    let peak = 0;
+    for(let i=0;i<data.length;i++) peak = Math.max(peak, Math.abs(data[i]/128 - 1));
+    inputMeter.style.width = Math.min(100, peak*160) + '%';
+  }
+
+  function loop(){
+    requestAnimationFrame(loop);
+    drawBandMeters();
+    drawScope();
+    drawInputMeter();
+  }
+
+  // ===================== INIT (no audio yet) =====================
+  buildKeyboard();
+  window.addEventListener('resize', buildKeyboard);
+  initMIDI();
+  loop();
+})();
+</script>
+</body>
+</html>

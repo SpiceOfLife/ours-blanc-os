@@ -1,0 +1,42 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin mtools python3 ca-certificates
+
+      - name: Build ISO (Debian 13 + PREEMPT_RT)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || VERSION="$(date +%Y.%m.%d)-${GITHUB_SHA::7}"
+          VERSION="$VERSION" ./build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ours-blanc-os-iso
+          path: out/*
+          retention-days: 14
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true

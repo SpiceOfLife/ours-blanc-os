@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs inside cage: waits for the local server, then opens the launcher full screen.
+CONF=$HOME/.config/obos/audio.conf
+[ -f "$CONF" ] && . "$CONF"
+BUFFER=${BUFFER:-128}
+
+i=0; until busybox wget -q -O /dev/null http://127.0.0.1:8080/apps.json || [ $i -ge 100 ]; do sleep 0.1; i=$((i+1)); done
+
+PROFILE=$HOME/.config/obos-chromium
+if [ ! -f "$PROFILE/Default/Preferences" ]; then
+  mkdir -p "$PROFILE/Default"
+  cp /opt/obos/chromium/Preferences "$PROFILE/Default/Preferences"
+  : > "$PROFILE/First Run"
+fi
+# Never show "Chromium didn't shut down correctly".
+sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[A-Za-z]*"/"exit_type":"Normal"/' \
+  "$PROFILE/Default/Preferences" 2>/dev/null
+
+BROWSER=$(command -v chromium || true)
+if [ -z "$BROWSER" ]; then
+  echo "obos-session: no browser in this build (smoke-test image)"; sleep 30; exit 1
+fi
+
+exec "$BROWSER" \
+  --ozone-platform=wayland --kiosk --start-fullscreen \
+  --user-data-dir="$PROFILE" --lang=en-US \
+  --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars \
+  --disable-session-crashed-bubble --password-store=basic \
+  --autoplay-policy=no-user-gesture-required \
+  --use-fake-ui-for-media-stream \
+  --audio-buffer-size="$BUFFER" \
+  --disable-background-timer-throttling --disable-renderer-backgrounding \
+  --disable-backgrounding-occluded-windows --disable-site-isolation-trials \
+  --disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,HardwareMediaKeyHandling,GlobalMediaControls,DisableLoadExtensionCommandLineSwitch \
+  --disable-sync --disable-component-update --disable-breakpad --disable-domain-reliability --no-pings \
+  --enable-gpu-rasterization --ignore-gpu-blocklist \
+  --disk-cache-dir=/dev/shm/obos-cache --disk-cache-size=67108864 \
+  --force-device-scale-factor="${SCALE:-1.5}" \
+  --touch-events=enabled --overscroll-history-navigation=0 --disable-pinch \
+  --load-extension=/opt/obos/extension \
+  http://127.0.0.1:8080/
