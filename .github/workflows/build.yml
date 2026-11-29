@@ -62,7 +62,7 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
             name: ours-blanc-arm64
-            qemu: qemu-system-arm
+            qemu: qemu-system-arm ipxe-qemu
     runs-on: ${{ matrix.runner }}
     # The arm64 VM edition is tested with software emulation when the runner has no KVM: report, don't block.
     continue-on-error: ${{ matrix.arch == 'arm64' }}
