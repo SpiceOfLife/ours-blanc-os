@@ -6,6 +6,7 @@
 #   sudo obos-install /dev/sdb           whole disk (ERASES everything) — internal SSD or USB stick
 #   add --yes to skip the confirmation prompt (used by the launcher, which asks twice itself)
 set -euo pipefail
+case $(dpkg --print-architecture) in arm64) GRUB_TARGET=arm64-efi ;; *) GRUB_TARGET=x86_64-efi ;; esac
 YES=0; DUAL=0
 while [ $# -gt 0 ]; do
   case $1 in --yes) YES=1 ;; --dual) DUAL=1 ;; *) break ;; esac; shift
@@ -82,7 +83,7 @@ In Windows: Disk Management → right-click C: → Shrink Volume (e.g. 20 GB), t
   [ "$AVAIL" -ge 8 ] || die "EFI partition has only ${AVAIL} MB free."
   mountpoint -q /sys/firmware/efi/efivars || mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
   # GRUB binary goes to EFI/obos on the shared ESP; its modules and menu stay on our own partition.
-  grub-install --target=x86_64-efi --efi-directory="$E" --boot-directory="$T/boot" --bootloader-id=obos --recheck
+  grub-install --target=$GRUB_TARGET --efi-directory="$E" --boot-directory="$T/boot" --bootloader-id=obos --recheck
   umount "$E" "$T"; rmdir "$E" "$T"
   echo
   echo "Done. On restart you get a menu: ours-blanc OS (default) or Windows Boot Manager."
@@ -99,7 +100,7 @@ else
   mkfs.vfat -F 32 -n OBOS-EFI "${DISK}${P}1"
   make_data "${DISK}${P}2"
   T=$(mktemp -d); mount "${DISK}${P}1" "$T"; copy_live "$T"
-  grub-install --target=x86_64-efi --efi-directory="$T" --boot-directory="$T/boot" --removable --no-nvram
+  grub-install --target=$GRUB_TARGET --efi-directory="$T" --boot-directory="$T/boot" --removable --no-nvram
   umount "$T"; rmdir "$T"
   echo "Done. Remove the USB stick and reboot. Your settings and app data are kept on the 'obos-data' partition."
 fi

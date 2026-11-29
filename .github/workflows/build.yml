@@ -9,7 +9,19 @@ on:
 
 jobs:
   iso:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64          # Surface Pro 3
+            runner: ubuntu-24.04
+            name: ours-blanc-os
+            grub: grub-pc-bin grub-efi-amd64-bin
+          - arch: arm64          # Apple Silicon virtual machines (UTM / QEMU)
+            runner: ubuntu-24.04-arm
+            name: ours-blanc-arm64
+            grub: grub-efi-arm64-bin
+    runs-on: ${{ matrix.runner }}
     container:
       image: debian:trixie
       options: --privileged
@@ -20,10 +32,10 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin mtools python3 ca-certificates \
+            ${{ matrix.grub }} mtools python3 ca-certificates \
             dosfstools gdisk e2fsprogs xz-utils
 
-      - name: Build ISO (Debian 13 + PREEMPT_RT)
+      - name: Build ${{ matrix.arch }} ISO + disk image (Debian 13 + PREEMPT_RT)
         shell: bash
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"
@@ -33,31 +45,49 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ours-blanc-os-iso
+          name: ${{ matrix.name }}-iso
           path: out/*
           retention-days: 14
 
   boot-test:
     needs: iso
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            name: ours-blanc-os
+            qemu: qemu-system-x86 ovmf
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            name: ours-blanc-arm64
+            qemu: qemu-system-arm
+    runs-on: ${{ matrix.runner }}
+    # The arm64 VM edition is tested with software emulation when the runner has no KVM: report, don't block.
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: ours-blanc-os-iso
+          name: ${{ matrix.name }}-iso
           path: out
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "no KVM: software emulation"
       - name: Install QEMU
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf xorriso python3-pil
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ matrix.qemu }} xorriso python3-pil
       - name: Boot the ISO and run the self-test
-        run: tests/boot-test.sh out/*.iso
+        env:
+          ARCH: ${{ matrix.arch }}
+          WAIT_STEPS: ${{ matrix.arch == 'arm64' && '420' || '180' }}
+        run: tests/boot-test.sh out/${{ matrix.name }}-*.iso
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: boot-test
+          name: boot-test-${{ matrix.arch }}
           path: test-out/
 
   release:
@@ -71,7 +101,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: ours-blanc-os-iso
+          pattern: ours-blanc-*-iso
+          merge-multiple: true
           path: out
       - name: Sign the update
         env:

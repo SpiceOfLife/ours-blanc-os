@@ -41,6 +41,30 @@ docker run --rm --privileged --platform linux/amd64 -v "$PWD":/src -w /src debia
   bash -c 'apt-get update && apt-get install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools python3 && ./build.sh'
 ```
 
+## Try it on an Apple Silicon Mac (UTM)
+
+Every release also ships an **arm64 edition** for virtual machines on Apple Silicon:
+`ours-blanc-arm64-<version>.img.xz` (disk image) and `ours-blanc-arm64-<version>.iso`.
+It is the same system (kiosk, launcher, Scores, apps, updates) built for arm64, so it runs at native
+speed under virtualization. Surface-specific hardware (Intel graphics, panel resolution, USB audio latency)
+can only be checked on the real device.
+
+1. Install [UTM](https://mac.getutm.app) and download `ours-blanc-arm64-<version>.img.xz`;
+   double-click it in Finder to decompress it to `ours-blanc-arm64-<version>.img`.
+2. UTM → **Create a New Virtual Machine → Virtualize → Linux**. Memory 4 GB, 4 CPU cores.
+   Skip the ISO ("Boot from kernel image" off, no ISO), storage: any size (it is removed next).
+3. Before starting it, open the VM's settings:
+   - **Drives**: delete the empty drive, then **New → Import…** the `.img` file (interface: VirtIO).
+   - **Display**: `virtio-gpu-gl-pci` (or `virtio-gpu-pci`).
+   - **Input**: USB tablet/keyboard (default).
+   - **Sound**: optional, for testing apps that play audio.
+4. Start it. GRUB shows the ours-blanc OS menu, then the launcher opens full screen.
+   Settings and app data persist on the image's `obos-data` partition, which grows on first boot
+   (resize the image file in UTM first if you want more room).
+
+The arm64 edition updates itself from the same releases (it only ever picks the `ours-blanc-arm64-*`
+files; Surface devices only pick `ours-blanc-os-*`).
+
 ## Install on the Surface Pro 3
 
 1. Write an image to a USB stick or microSD card with balenaEtcher (it takes both files directly):

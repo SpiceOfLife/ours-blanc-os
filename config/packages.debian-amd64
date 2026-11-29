@@ -1,0 +1,5 @@
+# Debian 13, x86_64 (Surface Pro 3 hardware)
+linux-image-rt-amd64
+firmware-libertas
+firmware-misc-nonfree
+firmware-intel-sound

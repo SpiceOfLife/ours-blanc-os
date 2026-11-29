@@ -1,6 +1,2 @@
-# Debian 13 (release build)
-linux-image-rt-amd64
+# Debian 13 (release build), all architectures
 chromium
-firmware-libertas
-firmware-misc-nonfree
-firmware-intel-sound

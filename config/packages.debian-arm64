@@ -1,0 +1,2 @@
+# Debian 13, arm64 (virtual machine: virtio GPU/input/sound drivers are in the kernel)
+linux-image-rt-arm64

@@ -57,13 +57,14 @@ fetch_asset() {          # url → file (binary download through the API, works 
   local auth=(); [ -n "$TOKEN" ] && auth=(-H "Authorization: Bearer $TOKEN")
   curl -fL --retry 3 --max-time 3600 "${auth[@]}" -H "Accept: application/octet-stream" -o "$2" "$1"
 }
-online_version() { release_assets | awk '$1 ~ /^ours-blanc-os-.*\.iso$/ { v=$1; sub(/^ours-blanc-os-/, "", v); sub(/\.iso$/, "", v); print v; exit }'; }
+NAME=$(cat /etc/obos-name 2>/dev/null || echo ours-blanc-os)   # ours-blanc-os (x86) | ours-blanc-arm64
+online_version() { release_assets | awk -v p="$NAME-" 'index($1, p) == 1 && $1 ~ /\.iso$/ { v=substr($1, length(p)+1); sub(/\.iso$/, "", v); print v; exit }'; }
 usb_isos() {             # newest-first list of complete, signed ISOs on USB sticks
-  for f in /media/usb-*/ours-blanc-os-*.iso /media/usb-*/*/ours-blanc-os-*.iso; do
+  for f in /media/usb-*/"$NAME"-*.iso /media/usb-*/*/"$NAME"-*.iso; do
     [ -f "$f" ] && [ -f "$f.sha256" ] && [ -f "$f.sha256.sig" ] && echo "$f"
   done 2>/dev/null | sort -r
 }
-ver_of() { local b; b=$(basename "$1" .iso); echo "${b#ours-blanc-os-}"; }
+ver_of() { local b; b=$(basename "$1" .iso); echo "${b#"$NAME"-}"; }
 
 # ---------------------------------------------------------------- check
 cmd_check() {
@@ -105,7 +106,7 @@ cmd_apply() {
 
   if [ "$src" = online ]; then
     local list; list=$(release_assets) || die "Could not reach GitHub (check Wi-Fi)."
-    iso=$(echo "$list" | awk '$1 ~ /^ours-blanc-os-.*\.iso$/ {print $1; exit}')
+    iso=$(echo "$list" | awk -v p="$NAME-" 'index($1, p) == 1 && $1 ~ /\.iso$/ {print $1; exit}')
     [ -n "$iso" ] || die "The latest release has no ISO."
     ver=$(ver_of "$iso")
     [ "$ver" != "$CURRENT" ] || die "Already up to date ($CURRENT)."

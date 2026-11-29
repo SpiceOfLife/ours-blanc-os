@@ -4,6 +4,7 @@
 #   sudo ./build.sh                 # release build (Debian 13 "trixie", PREEMPT_RT kernel)
 #   sudo DISTRO=ubuntu ./build.sh   # smoke-test build (Ubuntu 24.04, no browser) for CI/sandbox checks
 #   sudo SMOKE=1 ./build.sh         # adds a boot self-test that prints results to the serial port
+#   ARCH=arm64 (on an arm64 host)   # Apple Silicon virtual-machine edition (UTM / QEMU)
 #
 # Host requirements: x86_64 Linux, root, debootstrap squashfs-tools xorriso
 # grub-pc-bin grub-efi-amd64-bin mtools python3 dosfstools gdisk e2fsprogs xz-utils.
@@ -15,6 +16,13 @@ VERSION=${VERSION:-$(date +%Y.%m.%d)}
 WORK=${WORK:-$HERE/work}
 OUT=${OUT:-$HERE/out}
 SMOKE=${SMOKE:-0}
+ARCH=${ARCH:-$(dpkg --print-architecture)}
+case $ARCH in
+  amd64) NAME=ours-blanc-os ;;      # Surface Pro 3
+  arm64) NAME=ours-blanc-arm64 ;;   # Apple Silicon VM. Different prefix: x86 devices must never pick it as an update.
+  *) echo "Unsupported ARCH=$ARCH" >&2; exit 1 ;;
+esac
+[ "$ARCH" = "$(dpkg --print-architecture)" ] || { echo "Build $ARCH on an $ARCH host." >&2; exit 1; }
 ROOT=$WORK/rootfs
 ISO=$WORK/iso
 
@@ -94,7 +102,10 @@ mount -t proc proc "$ROOT/proc"
 mount -t sysfs sys "$ROOT/sys"
 mount -t tmpfs tmpfs "$ROOT/run"
 
-PKGS=$(grep -hvE '^\s*(#|$)' "$HERE/config/packages.common" "$HERE/config/packages.$DISTRO" | tr '\n' ' ')
+PKGS=""
+for f in common "$DISTRO" "arch-$ARCH" "$DISTRO-$ARCH"; do
+  [ -f "$HERE/config/packages.$f" ] && PKGS="$PKGS $(grep -vE '^\s*(#|$)' "$HERE/config/packages.$f" | tr '\n' ' ' || true)"
+done
 log "Installing packages"
 chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive bash -c \
   "apt-get update && apt-get -y install $PKGS"
@@ -102,6 +113,9 @@ chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive bash -c \
 log "Copying overlay"
 cp -a "$HERE/overlay/." "$ROOT/"
 echo "$VERSION" > "$ROOT/etc/obos-release"
+echo "$NAME" > "$ROOT/etc/obos-name"
+# Intel graphics early KMS only exists on x86.
+[ "$ARCH" = amd64 ] || rm -f "$ROOT/etc/initramfs-tools/modules"
 install -m 644 "$HERE/config/update-signing.pub" "$ROOT/opt/obos/update-signing.pub"
 
 log "Bundling web apps"
@@ -135,13 +149,13 @@ EXTRA=""
 sed -e "s|@VERSION@|$VERSION|g" -e "s|@EXTRA@|$EXTRA|g" "$HERE/config/grub.cfg" > "$ISO/boot/grub/grub.cfg"
 
 log "Building hybrid UEFI/BIOS ISO"
-ISO_FILE="$OUT/ours-blanc-os-$VERSION.iso"
+ISO_FILE="$OUT/$NAME-$VERSION.iso"
 grub-mkrescue -o "$ISO_FILE" "$ISO" -- -volid OBOS >/dev/null 2>&1
 ( cd "$OUT" && sha256sum "$(basename "$ISO_FILE")" > "$(basename "$ISO_FILE").sha256" )
 
 log "Building flashable disk image (microSD / USB)"
-IMG_FILE="$OUT/ours-blanc-os-$VERSION.img"
-"$HERE/scripts/make-img.sh" "$ISO" "$IMG_FILE"
+IMG_FILE="$OUT/$NAME-$VERSION.img"
+ARCH=$ARCH "$HERE/scripts/make-img.sh" "$ISO" "$IMG_FILE"
 xz -T0 -6 -f "$IMG_FILE"
 ( cd "$OUT" && sha256sum "$(basename "$IMG_FILE").xz" > "$(basename "$IMG_FILE").xz.sha256" )
 log "Done: $ISO_FILE ($(du -h "$ISO_FILE" | cut -f1)), $IMG_FILE.xz ($(du -h "$IMG_FILE.xz" | cut -f1))"
