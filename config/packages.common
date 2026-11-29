@@ -31,6 +31,20 @@ rtkit
 alsa-utils
 rtirq-init
 
+# --- Studio (native DAW, JUCE): X11 apps run through cage's Xwayland, audio through PipeWire's JACK ---
+xwayland
+pipewire-jack
+libasound2t64
+libfreetype6
+libfontconfig1
+libx11-6
+libxext6
+libxinerama1
+libxrandr2
+libxcursor1
+libxrender1
+libxcomposite1
+
 # --- fonts (apps are in English and Japanese) ---
 fonts-noto-cjk
 fonts-inter

@@ -256,11 +256,17 @@ async function loadApps() {
   const { apps } = await (await fetch("apps.json")).json();
   const box = $("#apps");
   for (const app of apps) {
-    const local = `http://127.0.0.1:${app.port}/`;
+    const local = app.native ? "/icons/" : `http://127.0.0.1:${app.port}/`;
     const a = document.createElement("a");
-    a.className = "app"; a.href = local;
+    a.className = "app"; a.href = app.native ? "#" : local;
+    if (app.native) a.onclick = async (e) => {
+      e.preventDefault();
+      toast("Opening " + app.name + "…");
+      const j = await control({ action: "launch", app: app.id });
+      if (!j.ok) toast(j.error || "Could not open " + app.name);
+    };
     if (app.toggle) a.onclick = (e) => { e.preventDefault(); window.dispatchEvent(new CustomEvent("obos-toggle")); };
-    a.innerHTML = `<div class="icon" style="background:${app.tint}22"><img alt="" src="${local}favicon.svg"></div>
+    a.innerHTML = `<div class="icon" style="background:${app.tint}22"><img alt="" src="${app.native ? local + app.id + ".svg" : local + "favicon.svg"}"></div>
       <div><div class="n"></div><div class="d"></div></div>`;
     a.querySelector(".n").textContent = app.name;
     a.querySelector(".d").textContent = app.subtitle;

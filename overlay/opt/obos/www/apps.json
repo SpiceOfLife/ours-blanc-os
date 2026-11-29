@@ -1,6 +1,13 @@
 {
   "apps": [
     {
+      "id": "studio",
+      "native": true,
+      "name": "Studio",
+      "subtitle": "DAW · OURS-BLANC 37 · PB-100 · Plug-ins",
+      "tint": "#FF375F"
+    },
+    {
       "id": "scores",
       "port": 8090,
       "name": "Scores",

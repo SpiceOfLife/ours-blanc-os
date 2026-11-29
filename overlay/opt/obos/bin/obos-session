@@ -36,6 +36,11 @@ if [ -n "$OUTPUT" ] && [ "$SCALE" != 1 ]; then
     || echo "obos-session: could not scale $OUTPUT"
 fi
 
+# Native apps (Studio) are started by the launcher outside this process: leave them the display.
+printf 'DISPLAY=%s\nWAYLAND_DISPLAY=%s\nexport DISPLAY WAYLAND_DISPLAY\n' "${DISPLAY:-}" "${WAYLAND_DISPLAY:-}" \
+  > "${XDG_RUNTIME_DIR:-/tmp}/obos-session.env"
+echo "obos-session: DISPLAY=${DISPLAY:-none} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-none}"
+
 BROWSER=$(command -v chromium || true)
 if [ -z "$BROWSER" ]; then
   echo "obos-session: no browser in this build (smoke-test image)"; exec sleep infinity

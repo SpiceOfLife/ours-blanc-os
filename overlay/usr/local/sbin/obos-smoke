@@ -31,6 +31,17 @@ for _ in $(seq 1 45); do [ -s /tmp/obos-lastkey ] && break; sleep 2; done
 r lastkey "$(cat /tmp/obos-lastkey 2>/dev/null || echo none)"
 r READY ok            # host takes a screenshot now
 sleep 20
+# Studio (native DAW): offline render on this machine, then open it from the launcher like a tap on its tile.
+S=/opt/obos/studio/ours-blanc-studio
+r studio-render "$(cd /tmp && runuser -u musician -- env -u DISPLAY timeout 120 $S --render /tmp/studio.wav --seconds 2 2>/dev/null | grep RENDER)"
+r studio-launch "$(busybox wget -q -O - "$W?action=launch&app=studio" 2>&1)"
+for _ in $(seq 1 30); do pgrep -x Xwayland >/dev/null && pgrep -f "$S" >/dev/null && break; sleep 2; done
+sleep 10
+r studio "unit=$(systemctl --user -M musician@ is-active obos-studio 2>&1) xwayland=$(pgrep -x Xwayland | head -1) jack=$(runuser -u musician -- env XDG_RUNTIME_DIR=/run/user/1000 pw-cli ls Node 2>/dev/null | grep -c 'ours-blanc')"
+r studio-log "$(journalctl -b --user-unit obos-studio -o cat 2>/dev/null | grep -v '^$' | tail -4 | tr '\n' ' ' | head -c 300)"
+r STUDIO-SHOT ok      # host takes a screenshot of Studio now
+sleep 15
+systemctl --user -M musician@ stop obos-studio >/dev/null 2>&1
 if ! grep -q 'obos.smoke=install' /proc/cmdline; then r failed "$(systemctl --failed --no-legend | tr '\n' ';')"; r SMOKE-DONE ok; systemctl poweroff; exit 0; fi
 r disks "$(busybox wget -q -O - "$W?action=disks")"
 if findmnt -no SOURCE /run/live/medium | grep -q '^/dev/sd'; then

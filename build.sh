@@ -118,6 +118,12 @@ echo "$NAME" > "$ROOT/etc/obos-name"
 [ "$ARCH" = amd64 ] || rm -f "$ROOT/etc/initramfs-tools/modules"
 install -m 644 "$HERE/config/update-signing.pub" "$ROOT/opt/obos/update-signing.pub"
 
+if [ "${STUDIO:-1}" != 0 ]; then
+  log "Building ours-blanc Studio (native DAW)"
+  STUDIO_BIN=${STUDIO_BIN:-$("$HERE/scripts/build-studio.sh" "$WORK/studio-build")}
+  install -D -m 755 "$STUDIO_BIN" "$ROOT/opt/obos/studio/ours-blanc-studio"
+fi
+
 log "Bundling web apps"
 python3 "$HERE/scripts/gen-apps-list.py" "$ROOT/opt/obos/www/apps.json" > "$ROOT/opt/obos/apps.list"
 if [ "${VENDOR_FONTS:-auto}" != no ]; then

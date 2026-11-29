@@ -23,6 +23,7 @@ else
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$W/vars.fd" \
     -kernel "$W/vmlinuz" -initrd "$W/initrd.img" -append "$APPEND" \
     -drive file="$ISO",media=cdrom,readonly=on -device qemu-xhci -device usb-tablet \
+    -audiodev none,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0 \
     -vga none -device virtio-vga,xres=${XRES:-2160},yres=${YRES:-1440} -display none -serial file:"$OUT/serial.log" -monitor unix:"$W/mon",server,nowait -no-reboot &
 fi
 QPID=$!
@@ -36,6 +37,13 @@ for i in $(seq 1 ${WAIT_STEPS:-180}); do
 done
 sleep 8; mon "screendump $W/kiosk.ppm" || true
 python3 -c "from PIL import Image; Image.open('$W/kiosk.ppm').save('$OUT/kiosk.png')" 2>/dev/null || cp "$W/kiosk.ppm" "$OUT/" 2>/dev/null || true
+# Then the self-test opens Studio from the launcher.
+for i in $(seq 1 ${STUDIO_STEPS:-40}); do
+  grep -qa 'SMOKE STUDIO-SHOT' "$OUT/serial.log" 2>/dev/null && break
+  kill -0 $QPID 2>/dev/null || break; sleep 3
+done
+sleep 3; mon "screendump $W/studio.ppm" || true
+python3 -c "from PIL import Image; Image.open('$W/studio.ppm').save('$OUT/studio.png')" 2>/dev/null || true
 for i in $(seq 1 30); do kill -0 $QPID 2>/dev/null || break; sleep 2; done; kill $QPID 2>/dev/null || true
 grep -a 'SMOKE' "$OUT/serial.log" | sed 's/^\[ *[0-9.]*\] //' | tee "$OUT/results.txt"
 # The kiosk must fill the whole screen (catches scaling bugs that draw the page into one corner).
@@ -51,10 +59,23 @@ right = (max(xs) + 1) / sw if xs else 0; bottom = (max(ys) + 1) / sh if ys else 
 print(f"SCREEN {w}x{h} content-right={right:.2f} content-bottom={bottom:.2f}")
 print("SCREEN FILLED" if right > 0.8 and bottom > 0.8 else "SCREEN NOT-FILLED")
 PY
+# Studio must be on screen and different from the launcher.
+python3 - "$W/kiosk.ppm" "$W/studio.ppm" <<'PY' | tee -a "$OUT/results.txt" || true
+import sys
+from PIL import Image, ImageChops
+a = Image.open(sys.argv[1]).convert("RGB").resize((270, 180)); b = Image.open(sys.argv[2]).convert("RGB").resize((270, 180))
+diff = sum(1 for p in ImageChops.difference(a, b).getdata() if sum(p) > 60) / (270 * 180)
+colors = len(b.getcolors(270 * 180) or [])
+print(f"STUDIO-SCREEN changed={diff:.2f} colors={colors}")
+print("STUDIO-SCREEN SHOWN" if diff > 0.3 and colors > 20 else "STUDIO-SCREEN MISSING")
+PY
 grep -q 'SCREEN FILLED' "$OUT/results.txt" || { echo "the kiosk does not fill the screen"; exit 1; }
 grep -qE 'SMOKE resolv.conf +\.\./run/systemd/resolve/stub-resolv.conf resolved=active' "$OUT/results.txt" || { echo "DNS is not set up through systemd-resolved"; exit 1; }
 grep -qE 'SMOKE wifi-persist +restore=success path=active' "$OUT/results.txt" || { echo "Wi-Fi persistence units not running"; exit 1; }
 grep -qE 'SMOKE lastkey +Key[A-Z]' "$OUT/results.txt" || { echo "keyboard input does not reach the launcher"; exit 1; }
+grep -qE 'SMOKE studio-render +RENDER .*peak=0\.0*[1-9]' "$OUT/results.txt" || { echo "Studio does not render audio"; exit 1; }
+grep -qE 'SMOKE studio +unit=active xwayland=[0-9]' "$OUT/results.txt" || { echo "Studio did not start from the launcher"; exit 1; }
+grep -q 'STUDIO-SCREEN SHOWN' "$OUT/results.txt" || { echo "Studio is not on screen"; exit 1; }
 grep -q 'SMOKE SMOKE-DONE' "$OUT/results.txt" || { echo "self-test did not finish"; exit 1; }
 for u in obos-kiosk obos-tune; do grep -q "unit:$u *active" "$OUT/results.txt" || { echo "$u not active"; exit 1; }; done
 grep -q 'user:obos-httpd *active' "$OUT/results.txt" || { echo "web server not active"; exit 1; }

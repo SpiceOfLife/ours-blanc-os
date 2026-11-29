@@ -38,6 +38,11 @@ systemctl enable rtirq.service 2>/dev/null || true
 systemctl set-default graphical.target
 systemctl --global enable obos-httpd.service
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
+# JACK applications (Studio, plug-in hosts) get PipeWire's libjack: same graph, same buffer as everything else.
+JACKLIB=$(dirname "$(find /usr/lib -path '*pipewire-0.3/jack/libjack.so.0' 2>/dev/null | head -1)" 2>/dev/null)
+if [ -n "$JACKLIB" ] && [ "$JACKLIB" != . ]; then echo "$JACKLIB" > /etc/ld.so.conf.d/pipewire-jack.conf; ldconfig; fi
+# Plug-ins: system-wide folders that Studio scans (users can add more in ~/.vst3 and ~/.lv2).
+mkdir -p /opt/obos/plugins /usr/lib/vst3 /usr/lib/lv2
 
 # Nothing in the background that could steal CPU time during a performance.
 for u in apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service \

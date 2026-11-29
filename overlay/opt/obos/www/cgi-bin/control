@@ -50,6 +50,20 @@ case $action in
   lastkey)
     v=$(get value); case $v in *[!A-Za-z0-9]*|"") fail "invalid key" ;; esac
     printf '%s %s\n' "$(echo "$v" | cut -c1-24)" "$(date +%s)" > /tmp/obos-lastkey; ok ;;
+  launch)
+    # Native apps run in the kiosk's display (cage + Xwayland). obos-session leaves its environment behind.
+    v=$(get app); case $v in studio) BIN=/opt/obos/studio/ours-blanc-studio ;; *) fail "unknown app" ;; esac
+    [ -x "$BIN" ] || fail "Studio is not installed in this build"
+    ENVF=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/obos-session.env
+    [ -f "$ENVF" ] || fail "display not ready"
+    . "$ENVF"
+    if systemctl --user -q is-active obos-studio 2>/dev/null; then ok ',"running":true'; fi
+    systemctl --user reset-failed obos-studio >/dev/null 2>&1
+    systemd-run --user --quiet --collect --unit=obos-studio \
+      --setenv=DISPLAY="$DISPLAY" --setenv=WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+      --setenv=PIPEWIRE_LATENCY="${BUFFER:-128}/${RATE:-48000}" \
+      -p Nice=-5 "$BIN" >/dev/null 2>&1 || fail "could not start"
+    ok ;;
   relaunch)
     ( sleep 0.3; pkill -x chromium ) >/dev/null 2>&1 &
     ok ;;
