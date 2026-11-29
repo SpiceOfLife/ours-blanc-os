@@ -115,6 +115,7 @@
   <h2>System</h2>
   <div class="group">
     <div class="row"><div class="t">Keyboard<small id="kbdSub">—</small></div></div>
+    <div class="row btn" id="diagBtn"><div class="t">Diagnostics…<small>USB, keyboard and input devices — take a photo to report a problem.</small></div></div>
     <div class="row btn" id="updateBtn"><div class="t">Software Update<small id="updateSub">Check for a new version of ours-blanc OS</small></div></div>
     <div class="row btn" id="reboot"><div class="t">Restart</div></div>
     <div class="row btn destructive" id="poweroff"><div class="t">Shut Down</div></div>
@@ -127,6 +128,12 @@
   <div class="sheet">
     <div class="bar"><button class="link" data-close>Cancel</button><b>Wi-Fi</b><button class="link" id="rescan">Scan</button></div>
     <div class="group" id="nets"><div class="row"><div class="t">Scanning…</div></div></div>
+  </div>
+</div>
+<div class="scrim" id="diagSheet" role="dialog" aria-modal="true" aria-label="Diagnostics">
+  <div class="sheet" style="width:min(1100px,96vw)">
+    <div class="bar"><span style="width:60px"></span><b>Diagnostics</b><button class="link" data-close>Done</button></div>
+    <pre id="diagText" style="margin:0;padding:12px 16px;font:12px/1.45 ui-monospace,'Noto Sans Mono',monospace;white-space:pre-wrap;color:var(--label2)">Loading…</pre>
   </div>
 </div>
 <div class="scrim" id="passSheet" role="dialog" aria-modal="true" aria-label="Wi-Fi password">
@@ -235,6 +242,12 @@ addEventListener("keydown", (e) => {
   if (k) navigator.sendBeacon(`/cgi-bin/control?action=lastkey&value=${k}`);
 }, true);
 
+$("#diagBtn").onclick = async () => {
+  $("#diagText").textContent = "Loading…"; openSheet("#diagSheet");
+  try { $("#diagText").textContent = await (await fetch("/cgi-bin/control?action=diag", { cache: "no-store" })).text(); }
+  catch (e) { $("#diagText").textContent = "Could not load: " + e; }
+};
+
 async function refresh() {
   try { const j = await (await fetch("/cgi-bin/status", { cache: "no-store" })).json(); state = j; render(); } catch {}
 }
@@ -280,7 +293,7 @@ async function join(ssid, pass) {
   if (j.ok) { toast("Connected to " + ssid); document.querySelectorAll(".scrim").forEach((s) => s.classList.remove("open")); refresh(); }
 }
 $("#join").onclick = () => join(pendingSsid, $("#pass").value);
-$("#pass").onkeydown = (e) => e.key === "Enter" && $("#join").click();
+$("#pass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#join").click(); });
 $("#rescan").onclick = scan;
 $("#wifiChoose").onclick = async () => {
   if (!state.wifi.on) { if (!(await control({ action: "wifi", value: "on" })).ok) return; await refresh(); }

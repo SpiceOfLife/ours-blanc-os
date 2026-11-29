@@ -26,7 +26,7 @@
   };
   const CODES = { "↵": ["Enter", "Enter"], "⌫": ["Backspace", "Backspace"], space: [" ", "Space"] };
 
-  let layout = "abc", shift = 0, open = false, lastPointer = "mouse", lastShiftTap = 0;
+  let layout = "abc", shift = 0, open = false, lastPointer = "mouse", lastShiftTap = 0, field = null;
 
   const host = document.createElement("div");
   host.id = "obos-osk";
@@ -47,7 +47,7 @@
         transform: translateY(105%); transition: transform .22s cubic-bezier(.2,.8,.2,1); user-select: none; -webkit-user-select: none; }
       .kb.open { transform: none; }
       .row { display: flex; justify-content: center; gap: 6px; margin: 6px auto; max-width: 1100px; }
-      .k { flex: 1 1 0; max-width: 96px; height: 58px; border-radius: 9px; border: 0; color: #fff;
+      .k { flex: 1 1 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; max-width: 96px; height: 58px; border-radius: 9px; border: 0; color: #fff;
         background: rgba(118,118,128,.42); font: inherit; display: grid; place-items: center; cursor: pointer;
         box-shadow: 0 1px 0 rgba(0,0,0,.35); touch-action: manipulation; padding: 0; }
       .k:active, .k.down { background: rgba(170,170,180,.6); }
@@ -71,7 +71,15 @@
     if (el.tagName !== "INPUT" || el.readOnly || el.disabled) return false;
     return /^(text|search|email|url|tel|password|number|)$/i.test(el.type || "");
   };
-  const target = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
+  const active = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
+  // The field being typed into: the focused one, else the last text field that had focus
+  // (on a touch screen a tap on a key can move focus away from the field).
+  const target = () => {
+    const a = active();
+    if (editable(a)) return a;
+    if (field && field.isConnected && editable(field)) { field.focus({ preventScroll: true }); return field; }
+    return a;
+  };
 
   function render() {
     const rows = LAYOUTS[layout];
@@ -79,7 +87,7 @@
     for (const r of rows) {
       const row = document.createElement("div"); row.className = "row";
       for (const key of r) {
-        const b = document.createElement("button"); b.className = "k"; b.dataset.key = key;
+        const b = document.createElement("div"); b.className = "k"; b.dataset.key = key; b.setAttribute("role", "button");
         if (key === "space") { b.classList.add("space"); b.textContent = "space"; }
         else if (key === "↵") { b.classList.add("ret"); b.textContent = "return"; }
         else if (key === "hide") { b.classList.add("fn"); b.textContent = "⌄"; b.setAttribute("aria-label", "Hide keyboard"); }
@@ -104,6 +112,7 @@
   function insert(text) {
     const t = target();
     if (!editable(t)) return;
+    if (document.activeElement !== t && !(t.getRootNode() instanceof ShadowRoot)) t.focus({ preventScroll: true });
     if (!document.execCommand("insertText", false, text) && "setRangeText" in t) {
       t.setRangeText(text, t.selectionStart ?? t.value.length, t.selectionEnd ?? t.value.length, "end");
       t.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
@@ -122,7 +131,13 @@
       case "#+=": layout = "sym"; return render();
       case "ABC": layout = "abc"; return render();
       case "⌫": {
-        if (keyEvents("Backspace", "Backspace") && editable(target())) document.execCommand("delete");
+        const t = target();
+        if (!keyEvents("Backspace", "Backspace") || !editable(t)) return;
+        if (!document.execCommand("delete") && "setRangeText" in t) {
+          const s = t.selectionStart ?? t.value.length, e = t.selectionEnd ?? s;
+          if (s === e && s > 0) t.setRangeText("", s - 1, s, "end"); else t.setRangeText("", s, e, "end");
+          t.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+        }
         return;
       }
       case "↵": {
@@ -149,6 +164,8 @@
 
   // Keys: act on press (fast typing); keep the page's focus; Backspace repeats while held.
   let repeat = 0;
+  // Never let a tap on the keyboard take focus away from the text field.
+  for (const ev of ["mousedown", "touchstart", "focusin"]) kb.addEventListener(ev, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   kb.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     const b = e.target.closest(".k"); if (!b) return;
@@ -158,12 +175,23 @@
   const up = (e) => { clearTimeout(repeat); root.querySelectorAll(".k.down").forEach((k) => k.classList.remove("down")); };
   kb.addEventListener("pointerup", up); kb.addEventListener("pointercancel", up); kb.addEventListener("pointerleave", up);
   toggleBtn.addEventListener("pointerdown", (e) => e.preventDefault());
-  toggleBtn.addEventListener("click", () => show(true));
+  toggleBtn.addEventListener("click", () => { if (!visible(field)) field = null; show(true); });
 
   // Open automatically when a text field is tapped (touch/pen); close when focus leaves text fields.
   addEventListener("pointerdown", (e) => { if (!e.composedPath().includes(host)) lastPointer = e.pointerType; }, true);
-  addEventListener("focusin", () => { if (editable(target()) && (lastPointer === "touch" || lastPointer === "pen")) show(true); }, true);
-  addEventListener("focusout", () => setTimeout(() => { if (open && !editable(target())) show(false); }, 120), true);
+  // Tapping a text field (even one that already has focus) opens the keyboard.
+  addEventListener("click", (e) => {
+    if (e.composedPath().includes(host)) return;
+    const el = e.composedPath().find((n) => n instanceof Element && editable(n));
+    if (el) { field = el; if (lastPointer === "touch" || lastPointer === "pen") show(true); }
+  }, true);
+  addEventListener("focusin", () => {
+    const a = active();
+    if (editable(a)) { field = a; if (lastPointer === "touch" || lastPointer === "pen") show(true); }
+  }, true);
+  // Close when the text field is gone (e.g. its sheet closed) — not merely because focus moved.
+  const visible = (el) => el && el.isConnected && el.offsetParent !== null;
+  setInterval(() => { if (open && field && !visible(field)) { field = null; show(false); } }, 500);
   // A physical key press means a real keyboard is attached: get out of the way.
   addEventListener("keydown", (e) => { if (e.isTrusted && open && e.key.length === 1) show(false); }, true);
 

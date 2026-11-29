@@ -407,7 +407,7 @@ $("#markSave").onclick = async () => {
   const all = await kvGet("bookmarks", {}); (all[R.id] ||= []).push({ name, page: R.page }); await kvSet("bookmarks", all);
   sheet("#markSheet", false); toast(`Bookmarked “${name}”`);
 };
-$("#markName").onkeydown = (e) => e.key === "Enter" && $("#markSave").click();
+$("#markName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#markSave").click(); });
 
 // ---------------------------------------------------------------- start
 const back = readTokenFromUrl();

@@ -21,6 +21,24 @@ case $action in
     case $v in 44100|48000|88200|96000) ;; *) fail "invalid rate" ;; esac
     pw-metadata -n settings 0 clock.force-rate "$v" >/dev/null 2>&1
     RATE=$v; save_conf; ok ;;
+  diag)
+    printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
+    echo "== USB devices"
+    for d in /sys/bus/usb/devices/*; do
+      [ -f "$d/idVendor" ] || continue
+      drv=$(for i in "$d"/*:*; do [ -e "$i/driver" ] && basename "$(readlink -f "$i/driver")"; done | sort -u | paste -sd, -)
+      echo "$(cat "$d/idVendor"):$(cat "$d/idProduct") $(cat "$d/product" 2>/dev/null) [${drv:-no driver}]"
+    done
+    echo; echo "== HID devices"
+    for h in /sys/bus/hid/devices/*; do
+      [ -e "$h" ] || continue
+      echo "$(basename "$h") $(sed -n 's/^HID_NAME=//p' "$h/uevent") [$(basename "$(readlink -f "$h/driver" 2>/dev/null)" 2>/dev/null)]"
+    done
+    echo; echo "== Input devices"
+    awk '/^N: Name=/{n=$0; sub(/^N: Name=/,"",n)} /^H: Handlers=/{h=$0; sub(/^H: Handlers=/,"",h)} /^B: EV=/{print n " | " h " | " $2}' /proc/bus/input/devices
+    echo; echo "== Kernel messages (USB / HID)"
+    dmesg 2>&1 | grep -iE 'hid|type ?cover|045e|usb [0-9]+-|input:' | tail -n 60
+    exit 0 ;;
   lastkey)
     v=$(get value); case $v in *[!A-Za-z0-9]*|"") fail "invalid key" ;; esac
     printf '%s %s\n' "$(echo "$v" | cut -c1-24)" "$(date +%s)" > /tmp/obos-lastkey; ok ;;
