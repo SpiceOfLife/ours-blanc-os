@@ -132,7 +132,7 @@ Running from the USB stick (not installed) can't update in place — write the n
 
 - **Multitrack recording**: audio tracks record from any input pair of the interface (arm ● then Rec); WAV files go to `~/Projects/<song>/audio/`.
 - **MIDI sequencer**: instrument tracks with clips and a piano roll (tap to add, drag to move/resize, grid, duplicate). Loop by dragging on the ruler; metronome click.
-- **Instruments**: OURS-BLANC 37 (the SMK-37 Pro custom-firmware synth engine, with its own panel) and PB-100 (bass synth), plus any **VST3 / LV2** plug-in in `~/.vst3`, `~/.lv2`, `/usr/lib/vst3`, `/usr/lib/lv2` or `/opt/obos/plugins`.
+- **Instruments**: OURS-BLANC 37 (the SMK-37 Pro custom-firmware synth engine, with its own panel), PB-100 (bass synth) and FM-4 (4-operator FM, 8 algorithms), plus any **VST3 / LV2** plug-in in `~/.vst3`, `~/.lv2`, `/usr/lib/vst3`, `/usr/lib/lv2` or `/opt/obos/plugins`.
 - **Mixer + effects**: volume, pan, mute/solo, reverb and delay sends, an ours-blanc FX insert per track, master returns.
 - **External MIDI**: every USB MIDI keyboard is opened automatically (hot-plug); it plays the selected or armed track.
 - **Home** returns to the launcher. Projects are saved as `~/Projects/<song>/project.json` on the data partition.

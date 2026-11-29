@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Pb100.h"
+#include "Fm4.h"
 #include "Processor.h"   // OURS-BLANC 37 (third_party/ob37/apple/app)
 
 namespace obs
@@ -106,7 +107,7 @@ void Engine::scanPlugins()
 
 juce::StringArray Engine::instrumentChoices() const
 {
-    juce::StringArray s { "ob37", "pb100" };
+    juce::StringArray s { "ob37", "pb100", "fm4" };
     for (auto& d : plugins.getTypes())
         if (d.isInstrument && ! d.name.containsIgnoreCase ("OURS-BLANC 37")) s.add (d.createIdentifierString());
     return s;
@@ -116,6 +117,7 @@ juce::String Engine::instrumentName (const juce::String& id)
 {
     if (id == "ob37") return "OURS-BLANC 37";
     if (id == "pb100") return "PB-100";
+    if (id == "fm4") return "FM-4";
     if (id.isEmpty()) return "Audio";
     return id.upToFirstOccurrenceOf ("-", false, false).fromFirstOccurrenceOf ("-", false, false).isNotEmpty()
              ? id.fromFirstOccurrenceOf ("-", false, false).upToFirstOccurrenceOf ("-", false, false) : id;
@@ -130,6 +132,7 @@ std::unique_ptr<juce::AudioProcessor> Engine::createInstrument (const juce::Stri
         return p;
     }
     if (id == "pb100") return std::make_unique<Pb100Processor>();
+    if (id == "fm4") return std::make_unique<Fm4Processor>();
     for (auto& d : plugins.getTypes())
         if (d.createIdentifierString() == id)
             return formats.createPluginInstance (d, rate, blockSize, error);

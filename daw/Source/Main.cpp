@@ -112,6 +112,16 @@ public:
         const double sr = 48000; const int bs = 256;
         engine->prepare (sr, bs);
         engine->metronome = false;
+        // FM-4 on its own: one chord, offline
+        float fmPeak = 0;
+        if (auto* t = engine->addTrack (TrackType::instrument, "fm4"); t != nullptr && t->instrument != nullptr)
+        {
+            juce::AudioBuffer<float> b (2, 4800); juce::MidiBuffer m;
+            for (int nn : { 60, 64, 67 }) m.addEvent (juce::MidiMessage::noteOn (1, nn, 0.9f), 0);
+            t->instrument->prepareToPlay (sr, 4800);
+            for (int k = 0; k < 5; ++k) { b.clear(); t->instrument->processBlock (b, m); m.clear(); fmPeak = juce::jmax (fmPeak, b.getMagnitude (0, 4800)); }
+        }
+        engine->prepare (sr, bs);
         engine->selectedTrack = 0;
         engine->tracks[0]->armed = true;
         engine->tracks[2]->armed = true;
@@ -145,9 +155,11 @@ public:
             for (auto& c : engine->tracks[0]->clips) notesAfter += c->notes.size();
             for (auto& c : engine->tracks[2]->clips) audioAfter += c->isAudio() ? 1 : 0;
         }
-        const bool ok = midiNotes == 4 && audioClips == 1 && audioSecs > 1.0 && loaded && notesAfter == 4 && audioAfter == 1 && peak > 0.01f;
-        std::printf ("SELFTEST %s midi-notes=%d audio-clips=%d audio-seconds=%.2f peak=%.3f saved=%d reloaded=%d notes-after=%d audio-after=%d %s\n",
-                     ok ? "ok" : "fail", (int) midiNotes, (int) audioClips, audioSecs, peak, saved, loaded, (int) notesAfter, (int) audioAfter, err.toRawUTF8());
+        bool fmAfter = false;
+        for (auto& t : engine->tracks) fmAfter |= t->instrumentId == "fm4" && t->instrument != nullptr;
+        const bool ok = fmPeak > 0.01f && fmAfter && midiNotes == 4 && audioClips == 1 && audioSecs > 1.0 && loaded && notesAfter == 4 && audioAfter == 1 && peak > 0.01f;
+        std::printf ("SELFTEST %s fm4-peak=%.3f fm4-reloaded=%d midi-notes=%d audio-clips=%d audio-seconds=%.2f peak=%.3f saved=%d reloaded=%d notes-after=%d audio-after=%d %s\n",
+                     ok ? "ok" : "fail", fmPeak, (int) fmAfter, (int) midiNotes, (int) audioClips, audioSecs, peak, saved, loaded, (int) notesAfter, (int) audioAfter, err.toRawUTF8());
         std::fflush (stdout);
         dir.deleteRecursively();
         setApplicationReturnValue (ok ? 0 : 1);

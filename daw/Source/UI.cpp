@@ -1162,5 +1162,6 @@ void MainComponent::showView (const juce::String& v)
     else if (v == "roll" && ! engine.tracks.empty() && ! engine.tracks[0]->clips.empty()) openClip (0, engine.tracks[0]->clips[0]);
     else if (v == "ob37") openInstrument (0);
     else if (v == "pb100") openInstrument (1);
+    else if (v == "fm4") { engine.addTrack (TrackType::instrument, "fm4"); refresh(); openInstrument ((int) engine.tracks.size() - 1); }
 }
 }

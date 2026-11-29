@@ -23,6 +23,7 @@ target_sources(OursBlancStudio PRIVATE
     Source/Engine.cpp
     Source/UI.cpp
     Source/Pb100.cpp
+    Source/Fm4.cpp
     Source/FxProcessor.cpp
     ${OB37}/apple/app/Processor.cpp
     ${OB37}/apple/app/Editor.cpp
