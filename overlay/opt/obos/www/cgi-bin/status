@@ -19,7 +19,16 @@ if [ -n "$dev" ]; then
   iwctl device "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -q 'Powered *on' && wifi_on=true
   wifi_net=$(iwctl station "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//')
 fi
-printf '{"version":%s,"kernel":%s,"realtime":%s,"governor":%s,"cpuTemp":%s,"memAvailableMB":%s,"load":%s,' \
+# Display: driver + active mode, for diagnosing scaling problems.
+disp=""
+for c in /sys/class/drm/card*-*; do
+  [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
+  drv=$(basename "$(readlink -f "$c/device/driver" 2>/dev/null)")
+  disp="$(head -n1 "$c/modes" 2>/dev/null) ${drv:-?}"; break
+done
+[ -n "$disp" ] || disp="$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null | tr , x) fb"
+printf '{"display":%s,' "$(jstr "$disp")"
+printf '"version":%s,"kernel":%s,"realtime":%s,"governor":%s,"cpuTemp":%s,"memAvailableMB":%s,"load":%s,' \
   "$(jstr "$(cat /etc/obos-release 2>/dev/null)")" "$(jstr "$(uname -r)")" "$rt" "$(jstr "$gov")" "$temp" "${memfree:-0}" "$(jstr "$load")"
 printf '"audio":{"output":%s,"input":%s,"usb":%s,"buffer":%s,"rate":%s},' \
   "$(jstr "$sink")" "$(jstr "$src")" "$usb" "${BUFFER:-128}" "${RATE:-48000}"

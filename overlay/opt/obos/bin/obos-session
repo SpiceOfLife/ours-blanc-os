@@ -16,6 +16,19 @@ fi
 sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[A-Za-z]*"/"exit_type":"Normal"/' \
   "$PROFILE/Default/Preferences" 2>/dev/null
 
+# UI scale from the panel's real width (Surface Pro 3: 2160 px -> 1.5). audio.conf may override with SCALE=.
+if [ -z "$SCALE" ]; then
+  W=0
+  for m in /sys/class/drm/card*-eDP-*/modes /sys/class/drm/card*-*/modes; do
+    [ -s "$m" ] || continue
+    [ "$(cat "${m%/modes}/status" 2>/dev/null)" = connected ] || continue
+    W=$(head -n1 "$m" | cut -dx -f1); break
+  done
+  if   [ "${W:-0}" -ge 2000 ]; then SCALE=1.5
+  elif [ "${W:-0}" -ge 1600 ]; then SCALE=1.25
+  else SCALE=1; fi
+fi
+
 BROWSER=$(command -v chromium || true)
 if [ -z "$BROWSER" ]; then
   echo "obos-session: no browser in this build (smoke-test image)"; exec sleep infinity
