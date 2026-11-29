@@ -25,7 +25,12 @@
   "apis.google.com",
   "play.google.com",
   "myaccount.google.com",
-  "lh3.googleusercontent.com"
+  "lh3.googleusercontent.com",
+  "googleapis.com",
+  "gstatic.com",
+  "googleusercontent.com",
+  "www.google.com/recaptcha",
+  "www.recaptcha.net"
  ],
  "BrowserSignin": 0,
  "SyncDisabled": true,
