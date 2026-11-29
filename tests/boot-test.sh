@@ -74,6 +74,7 @@ grep -qE 'SMOKE resolv.conf +\.\./run/systemd/resolve/stub-resolv.conf resolved=
 grep -qE 'SMOKE wifi-persist +restore=success path=active' "$OUT/results.txt" || { echo "Wi-Fi persistence units not running"; exit 1; }
 grep -qE 'SMOKE lastkey +Key[A-Z]' "$OUT/results.txt" || { echo "keyboard input does not reach the launcher"; exit 1; }
 grep -qE 'SMOKE studio-render +RENDER .*peak=0\.0*[1-9]' "$OUT/results.txt" || { echo "Studio does not render audio"; exit 1; }
+grep -qE 'SMOKE studio-selftest +SELFTEST ok' "$OUT/results.txt" || { echo "Studio recording/save self-test failed"; exit 1; }
 grep -qE 'SMOKE studio +unit=active xwayland=[0-9]' "$OUT/results.txt" || { echo "Studio did not start from the launcher"; exit 1; }
 grep -q 'STUDIO-SCREEN SHOWN' "$OUT/results.txt" || { echo "Studio is not on screen"; exit 1; }
 grep -q 'SMOKE SMOKE-DONE' "$OUT/results.txt" || { echo "self-test did not finish"; exit 1; }

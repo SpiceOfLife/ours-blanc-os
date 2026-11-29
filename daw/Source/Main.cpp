@@ -44,6 +44,7 @@ public:
     {
         auto args = juce::StringArray::fromTokens (cmd, true);
         engine = std::make_unique<Engine>();
+        if (args.contains ("--selftest")) { selftest(); return; }
         const int ri = args.indexOf ("--render");
         if (ri >= 0 && ri + 1 < args.size())
         {   // offline: the demo through the whole engine (instruments, inserts, sends, master) into a WAV
@@ -98,6 +99,59 @@ public:
                 quit();
             });
         }
+    }
+
+    // Records a MIDI phrase into the OURS-BLANC 37 track and a 440 Hz input into the audio track, offline, then saves
+    // and reloads the project. Prints SELFTEST ok|fail with what it found.
+    void selftest()
+    {
+        engine->deviceManager.closeAudioDevice();
+        auto dir = juce::File::createTempFile ("obs-selftest");
+        dir.createDirectory();
+        engine->projectFolder = dir; engine->projectName = "Selftest";
+        const double sr = 48000; const int bs = 256;
+        engine->prepare (sr, bs);
+        engine->metronome = false;
+        engine->selectedTrack = 0;
+        engine->tracks[0]->armed = true;
+        engine->tracks[2]->armed = true;
+        engine->record (true);
+        juce::AudioBuffer<float> in (2, bs), out (2, bs);
+        double ph = 0; float peak = 0;
+        auto run = [&] (int blocks)
+        {
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (int i = 0; i < bs; ++i) { const float v = 0.5f * (float) std::sin (ph); ph += juce::MathConstants<double>::twoPi * 440 / sr; in.setSample (0, i, v); in.setSample (1, i, v); }
+                out.clear();
+                engine->audioDeviceIOCallbackWithContext (in.getArrayOfReadPointers(), 2, out.getArrayOfWritePointers(), 2, bs, {});
+                peak = juce::jmax (peak, out.getMagnitude (0, bs));
+            }
+        };
+        auto send = [&] (const juce::MidiMessage& m) { engine->handleIncomingMidiMessage (nullptr, m.withTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001)); };
+        run (40);
+        for (int n : { 60, 64, 67, 72 }) { send (juce::MidiMessage::noteOn (1, n, 0.9f)); run (60); send (juce::MidiMessage::noteOff (1, n)); run (20); }
+        run (100);
+        engine->stop();
+        juce::String err;
+        size_t midiNotes = 0, audioClips = 0; double audioSecs = 0;
+        for (auto& c : engine->tracks[0]->clips) midiNotes += c->notes.size();
+        for (auto& c : engine->tracks[2]->clips) if (c->isAudio()) { ++audioClips; audioSecs = c->audio->getNumSamples() / sr; }
+        const bool saved = engine->save (err);
+        const bool loaded = saved && engine->load (dir, err);
+        size_t notesAfter = 0, audioAfter = 0;
+        if (loaded)
+        {
+            for (auto& c : engine->tracks[0]->clips) notesAfter += c->notes.size();
+            for (auto& c : engine->tracks[2]->clips) audioAfter += c->isAudio() ? 1 : 0;
+        }
+        const bool ok = midiNotes == 4 && audioClips == 1 && audioSecs > 1.0 && loaded && notesAfter == 4 && audioAfter == 1 && peak > 0.01f;
+        std::printf ("SELFTEST %s midi-notes=%d audio-clips=%d audio-seconds=%.2f peak=%.3f saved=%d reloaded=%d notes-after=%d audio-after=%d %s\n",
+                     ok ? "ok" : "fail", (int) midiNotes, (int) audioClips, audioSecs, peak, saved, loaded, (int) notesAfter, (int) audioAfter, err.toRawUTF8());
+        std::fflush (stdout);
+        dir.deleteRecursively();
+        setApplicationReturnValue (ok ? 0 : 1);
+        juce::MessageManager::callAsync ([] { quit(); });
     }
 
     void demo()

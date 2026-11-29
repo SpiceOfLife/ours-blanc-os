@@ -34,6 +34,7 @@ sleep 20
 # Studio (native DAW): offline render on this machine, then open it from the launcher like a tap on its tile.
 S=/opt/obos/studio/ours-blanc-studio
 r studio-render "$(cd /tmp && runuser -u musician -- env -u DISPLAY timeout 120 $S --render /tmp/studio.wav --seconds 2 2>/dev/null | grep RENDER)"
+r studio-selftest "$(cd /tmp && runuser -u musician -- env -u DISPLAY timeout 120 $S --selftest 2>/dev/null | grep SELFTEST)"
 r studio-launch "$(busybox wget -q -O - "$W?action=launch&app=studio" 2>&1)"
 for _ in $(seq 1 30); do pgrep -x Xwayland >/dev/null && pgrep -f "$S" >/dev/null && break; sleep 2; done
 sleep 10
