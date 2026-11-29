@@ -54,6 +54,14 @@ Engine::Engine()
             }
     }
     deviceManager.addAudioCallback (this);
+    {
+        juce::StringArray types;
+        for (auto* t : deviceManager.getAvailableDeviceTypes()) { t->scanForDevices(); types.add (t->getTypeName() + "(" + juce::String (t->getDeviceNames().size()) + ")"); }
+        const auto line = "ours-blanc Studio: device types " + types.joinIntoString (" ") + "; using " + deviceSummary()
+                        + (err.isNotEmpty() ? " (" + err + ")" : juce::String());
+        std::printf ("%s\n", line.toRawUTF8());
+        std::fflush (stdout);
+    }
     live.reset (48000);
     scanPlugins();
     newProject();
