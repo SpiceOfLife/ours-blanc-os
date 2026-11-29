@@ -21,6 +21,9 @@ case $action in
     case $v in 44100|48000|88200|96000) ;; *) fail "invalid rate" ;; esac
     pw-metadata -n settings 0 clock.force-rate "$v" >/dev/null 2>&1
     RATE=$v; save_conf; ok ;;
+  lastkey)
+    v=$(get value); case $v in *[!A-Za-z0-9]*|"") fail "invalid key" ;; esac
+    printf '%s %s\n' "$(echo "$v" | cut -c1-24)" "$(date +%s)" > /tmp/obos-lastkey; ok ;;
   relaunch)
     ( sleep 0.3; pkill -x chromium ) >/dev/null 2>&1 &
     ok ;;

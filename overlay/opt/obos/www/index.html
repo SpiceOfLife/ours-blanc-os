@@ -114,6 +114,7 @@
 
   <h2>System</h2>
   <div class="group">
+    <div class="row"><div class="t">Keyboard<small id="kbdSub">—</small></div></div>
     <div class="row btn" id="updateBtn"><div class="t">Software Update<small id="updateSub">Check for a new version of ours-blanc OS</small></div></div>
     <div class="row btn" id="reboot"><div class="t">Restart</div></div>
     <div class="row btn destructive" id="poweroff"><div class="t">Shut Down</div></div>
@@ -217,11 +218,22 @@ function render() {
     $("#kver").textContent = s.kernel + (s.display ? " · " + s.display : "");
     $("#sub").textContent = "Music OS " + (s.version || "");
   }
+  if (s.keyboards !== undefined)
+    $("#kbdSub").textContent = (s.keyboards ? s.keyboards.split("|").join(", ") : "No keyboard detected — use the on-screen keyboard (⌨︎ button)")
+      + (s.lastKey ? " · last key: " + s.lastKey : "");
   const w = s.wifi;
   $("#wifi").checked = !!w.on; $("#wifi").disabled = !w.present;
   $("#wifiSub").textContent = !w.present ? "No Wi-Fi hardware" : w.on ? (w.network ? "Connected to " + w.network : "On — not connected") : "Off — bundled apps work offline";
   renderAudioControls();
 }
+
+// Report key presses (diagnostics for the Keyboard row and the boot test).
+let keyT = 0;
+addEventListener("keydown", (e) => {
+  const now = Date.now(); if (now - keyT < 300) return; keyT = now;
+  const k = (e.code || e.key || "").replace(/[^A-Za-z0-9]/g, "");
+  if (k) navigator.sendBeacon(`/cgi-bin/control?action=lastkey&value=${k}`);
+}, true);
 
 async function refresh() {
   try { const j = await (await fetch("/cgi-bin/status", { cache: "no-store" })).json(); state = j; render(); } catch {}

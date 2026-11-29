@@ -28,6 +28,9 @@ fi
 QPID=$!
 mon() { python3 -c "import socket,sys,time;s=socket.socket(socket.AF_UNIX);s.connect('$W/mon');time.sleep(.3);s.send((sys.argv[1]+'\n').encode());time.sleep(1.5)" "$1"; }
 for i in $(seq 1 ${WAIT_STEPS:-180}); do
+  if [ -z "${KEYS_SENT:-}" ] && grep -qa 'SMOKE KEYWAIT' "$OUT/serial.log" 2>/dev/null; then
+    KEYS_SENT=1; for k in k e y s; do mon "sendkey $k" || true; done
+  fi
   grep -qa 'SMOKE READY' "$OUT/serial.log" 2>/dev/null && break
   kill -0 $QPID 2>/dev/null || break; sleep 5
 done
@@ -49,6 +52,7 @@ print(f"SCREEN {w}x{h} content-right={right:.2f} content-bottom={bottom:.2f}")
 print("SCREEN FILLED" if right > 0.8 and bottom > 0.8 else "SCREEN NOT-FILLED")
 PY
 grep -q 'SCREEN FILLED' "$OUT/results.txt" || { echo "the kiosk does not fill the screen"; exit 1; }
+grep -qE 'SMOKE lastkey +Key[A-Z]' "$OUT/results.txt" || { echo "keyboard input does not reach the launcher"; exit 1; }
 grep -q 'SMOKE SMOKE-DONE' "$OUT/results.txt" || { echo "self-test did not finish"; exit 1; }
 for u in obos-kiosk obos-tune; do grep -q "unit:$u *active" "$OUT/results.txt" || { echo "$u not active"; exit 1; }; done
 grep -q 'user:obos-httpd *active' "$OUT/results.txt" || { echo "web server not active"; exit 1; }
