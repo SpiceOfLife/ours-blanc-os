@@ -1,0 +1,6 @@
+[Unit]
+Description=ours-blanc OS: save Wi-Fi networks to the settings partition
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/obos-wifi-sync save

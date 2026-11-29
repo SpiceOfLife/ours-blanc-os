@@ -38,6 +38,7 @@ fonts-inter
 # --- optional Wi-Fi for online apps (off by default) ---
 iwd
 systemd-resolved
+systemd-timesyncd
 
 # --- installer and updates ---
 curl

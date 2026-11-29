@@ -1,0 +1,9 @@
+[Unit]
+Description=ours-blanc OS: watch saved Wi-Fi networks
+
+[Path]
+PathChanged=/var/lib/iwd
+Unit=obos-wifi-save.service
+
+[Install]
+WantedBy=multi-user.target

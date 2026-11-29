@@ -1,0 +1,10 @@
+#!/bin/sh
+# Keep saved Wi-Fi networks across restarts: a copy of /var/lib/iwd lives on the settings partition (/home).
+#   obos-wifi-sync restore   (before iwd starts)    obos-wifi-sync save   (whenever iwd changes its files)
+B=/home/.obos-iwd
+case $1 in
+  restore) [ -d "$B" ] && cp -a "$B"/. /var/lib/iwd/ 2>/dev/null; chmod 700 /var/lib/iwd ;;
+  save)    install -d -m 700 "$B"; rm -f "$B"/*; cp -a /var/lib/iwd/. "$B"/ 2>/dev/null; sync ;;
+  *) echo "usage: $0 restore|save" >&2; exit 2 ;;
+esac
+exit 0

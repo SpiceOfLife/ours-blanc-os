@@ -52,6 +52,8 @@ print(f"SCREEN {w}x{h} content-right={right:.2f} content-bottom={bottom:.2f}")
 print("SCREEN FILLED" if right > 0.8 and bottom > 0.8 else "SCREEN NOT-FILLED")
 PY
 grep -q 'SCREEN FILLED' "$OUT/results.txt" || { echo "the kiosk does not fill the screen"; exit 1; }
+grep -qE 'SMOKE resolv.conf +\.\./run/systemd/resolve/stub-resolv.conf resolved=active' "$OUT/results.txt" || { echo "DNS is not set up through systemd-resolved"; exit 1; }
+grep -qE 'SMOKE wifi-persist +restore=success path=active' "$OUT/results.txt" || { echo "Wi-Fi persistence units not running"; exit 1; }
 grep -qE 'SMOKE lastkey +Key[A-Z]' "$OUT/results.txt" || { echo "keyboard input does not reach the launcher"; exit 1; }
 grep -q 'SMOKE SMOKE-DONE' "$OUT/results.txt" || { echo "self-test did not finish"; exit 1; }
 for u in obos-kiosk obos-tune; do grep -q "unit:$u *active" "$OUT/results.txt" || { echo "$u not active"; exit 1; }; done

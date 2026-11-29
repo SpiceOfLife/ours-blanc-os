@@ -29,7 +29,11 @@ chmod 0755 /opt/obos/bin/* /opt/obos/www/cgi-bin/* /usr/local/sbin/* 2>/dev/null
 systemctl enable obos-kiosk.service obos-tune.service obos-update-confirm.service obos-growdata.service
 systemctl enable obos-smoke.service   # inert unless booted with obos.smoke
 [ "${SMOKE:-0}" = 1 ] && systemctl mask serial-getty@ttyS0.service
-systemctl enable iwd.service systemd-resolved.service 2>/dev/null || true
+systemctl enable iwd.service systemd-resolved.service systemd-timesyncd.service 2>/dev/null || true
+systemctl enable obos-wifi-restore.service obos-wifi-save.path
+# Name resolution goes through systemd-resolved (iwd hands it the DNS servers from DHCP).
+# debootstrap leaves the build machine's resolv.conf here otherwise.
+ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 systemctl enable rtirq.service 2>/dev/null || true
 systemctl set-default graphical.target
 systemctl --global enable obos-httpd.service
@@ -37,7 +41,7 @@ systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.serv
 
 # Nothing in the background that could steal CPU time during a performance.
 for u in apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service \
-         fstrim.timer dpkg-db-backup.timer systemd-timesyncd.service \
+         fstrim.timer dpkg-db-backup.timer \
          sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target \
          getty@tty2.service getty@tty3.service getty@tty4.service getty@tty5.service getty@tty6.service; do
   systemctl mask "$u" >/dev/null 2>&1 || true
