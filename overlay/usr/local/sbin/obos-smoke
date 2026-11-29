@@ -20,6 +20,7 @@ r "audio.conf" "$(tr '\n' ' ' < /home/musician/.config/obos/audio.conf 2>&1)"
 W='http://127.0.0.1:8080/cgi-bin/control'
 r cage "$(pgrep -a cage | head -1 | cut -c1-80)"
 r chromium "$(pgrep -c chromium) processes"
+r output "$(runuser -u musician -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 wlr-randr 2>&1 | grep -E '^[^ ]|Scale|current' | tr '\n' ' ' | head -c 300)"
 r READY ok            # host takes a screenshot now
 sleep 20
 if ! grep -q 'obos.smoke=install' /proc/cmdline; then r failed "$(systemctl --failed --no-legend | tr '\n' ';')"; r SMOKE-DONE ok; systemctl poweroff; exit 0; fi

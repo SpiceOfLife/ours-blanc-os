@@ -28,6 +28,13 @@ if [ -z "$SCALE" ]; then
   elif [ "${W:-0}" -ge 1600 ]; then SCALE=1.25
   else SCALE=1; fi
 fi
+# Scale in the compositor (cage), not in Chromium: Chromium's --force-device-scale-factor with a
+# fractional value on Wayland draws the page at the wrong size and offsets touch/mouse input.
+OUTPUT=$(wlr-randr 2>/dev/null | awk '/^[^ ]/ {print $1; exit}')
+if [ -n "$OUTPUT" ] && [ "$SCALE" != 1 ]; then
+  wlr-randr --output "$OUTPUT" --scale "$SCALE" && echo "obos-session: $OUTPUT scale $SCALE" \
+    || echo "obos-session: could not scale $OUTPUT"
+fi
 
 BROWSER=$(command -v chromium || true)
 if [ -z "$BROWSER" ]; then
@@ -48,7 +55,6 @@ exec "$BROWSER" \
   --disable-sync --disable-component-update --disable-breakpad --disable-domain-reliability --no-pings \
   --enable-gpu-rasterization --ignore-gpu-blocklist \
   --disk-cache-dir=/dev/shm/obos-cache --disk-cache-size=67108864 \
-  --force-device-scale-factor="${SCALE:-1.5}" \
   --touch-events=enabled --overscroll-history-navigation=0 --disable-pinch \
   --load-extension=/opt/obos/extension \
   http://127.0.0.1:8080/

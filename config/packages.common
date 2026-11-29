@@ -17,6 +17,7 @@ busybox
 
 # --- display: Wayland kiosk compositor + GPU (Intel HD 4400) ---
 cage
+wlr-randr
 libgl1-mesa-dri
 libegl1
 libgles2
