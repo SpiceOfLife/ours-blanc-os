@@ -23,7 +23,8 @@ fi
 disp=""
 for c in /sys/class/drm/card*-*; do
   [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
-  drv=$(basename "$(readlink -f "$c/device/driver" 2>/dev/null)")
+  card=${c##*/}; card=${card%%-*}
+  drv=$(basename "$(readlink -f "/sys/class/drm/$card/device/driver" 2>/dev/null)")
   disp="$(head -n1 "$c/modes" 2>/dev/null) ${drv:-?}"; break
 done
 [ -n "$disp" ] || disp="$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null | tr , x) fb"
