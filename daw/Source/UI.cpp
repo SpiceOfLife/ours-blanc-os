@@ -1,4 +1,5 @@
 #include "UI.h"
+#include "InlineDialog.h"
 
 namespace obs
 {
@@ -793,6 +794,7 @@ MainComponent::MainComponent (Engine& en) : engine (en)
 {
     setLookAndFeel (&lnf);
     juce::LookAndFeel::setDefaultLookAndFeel (&lnf);
+    lnf.menuHost = this;
     arrange = std::make_unique<ArrangeView> (*this);
     mixer = std::make_unique<MixerView> (*this);
     addAndMakeVisible (*arrange);
@@ -1048,23 +1050,13 @@ void MainComponent::trackMenu (int index)
         if (r == 1) openInstrument (index);
         else if (r == 2) openInsert (index);
         else if (r >= 100) { t->inputPair = r - 100; refresh(); }
-        else if (r == 3)
-        {
-            chooser = std::make_unique<juce::FileChooser> ("Import audio", juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg", false);
-            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                                  [this, index] (const juce::FileChooser& fc)
-                                  { if (fc.getResult().existsAsFile()) engine.importAudio (index, fc.getResult(), std::floor (engine.position() / 4) * 4); });
-        }
+        else if (r == 3) importAudioSheet (index);
         else if (r == 4)
         {
-            auto* w = new juce::AlertWindow ("Rename track", {}, juce::MessageBoxIconType::NoIcon);
-            w->addTextEditor ("name", t->name);
-            w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
-            w->addButton ("Cancel", 0);
-            w->enterModalState (true, juce::ModalCallbackFunction::create ([this, t, w] (int ok)
+            obui::InlineDialog::show (this, "Rename track", {}, { "Cancel", "OK" }, [this, t] (int b, const juce::String& text)
             {
-                if (ok) { t->name = w->getTextEditorContents ("name"); refresh(); }
-            }), true);
+                if (b == 1 && text.trim().isNotEmpty()) { t->name = text.trim(); refresh(); }
+            }, true, t->name);
         }
         else if (r == 9)
         {
@@ -1080,7 +1072,14 @@ void MainComponent::addTrackMenu()
     juce::PopupMenu m;
     m.addSectionHeader ("Instruments");
     auto ids = engine.instrumentChoices();
-    for (int i = 0; i < ids.size(); ++i) m.addItem (10 + i, Engine::instrumentName (ids[i]));
+    bool haveOb37 = false;
+    {
+        const juce::ScopedLock sl (engine.lock);
+        for (auto& t : engine.tracks) haveOb37 |= t->instrumentId == "ob37";
+    }
+    for (int i = 0; i < ids.size(); ++i)
+        m.addItem (10 + i, Engine::instrumentName (ids[i]) + (ids[i] == "ob37" && haveOb37 ? " (already on a track)" : ""),
+                   ! (ids[i] == "ob37" && haveOb37));
     m.addSeparator();
     m.addItem (1, "Audio track (record from the interface)");
     m.showMenuAsync (juce::PopupMenu::Options(), [this, ids] (int r)
@@ -1090,7 +1089,7 @@ void MainComponent::addTrackMenu()
         {
             juce::String err;
             if (engine.addTrack (TrackType::instrument, ids[r - 10]) == nullptr)
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Can't add the instrument",
+                alert ("Can't add the instrument",
                                                         ids[r - 10] == "ob37" ? "OURS-BLANC 37 is already on a track: Studio runs one OURS-BLANC 37 engine." : "The plug-in could not be loaded.");
         }
         mixer->rebuild();
@@ -1116,26 +1115,22 @@ void MainComponent::projectMenu()
     {
         juce::String err;
         if (r == 1) { closeClip(); engine.newProject(); mixer->rebuild(); }
-        else if (r == 2) { if (! engine.save (err)) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Not saved", err); }
+        else if (r == 2) { if (! engine.save (err)) alert ("Not saved", err); }
         else if (r == 3)
         {
-            auto* w = new juce::AlertWindow ("Save as", "Song name", juce::MessageBoxIconType::NoIcon);
-            w->addTextEditor ("name", engine.projectName);
-            w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-            w->addButton ("Cancel", 0);
-            w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w] (int ok)
+            obui::InlineDialog::show (this, "Save as", "Song name", { "Cancel", "Save" }, [this] (int b, const juce::String& text)
             {
-                if (! ok) return;
-                const auto name = juce::File::createLegalFileName (w->getTextEditorContents ("name").trim());
+                if (b != 1) return;
+                const auto name = juce::File::createLegalFileName (text.trim());
                 if (name.isEmpty()) return;
                 auto old = engine.projectFolder;
                 engine.projectName = name;
                 engine.projectFolder = Engine::projectsRoot().getChildFile (name);
                 if (old.getChildFile ("audio").isDirectory()) old.getChildFile ("audio").copyDirectoryTo (engine.projectFolder.getChildFile ("audio"));
                 juce::String e2;
-                if (! engine.save (e2)) juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Not saved", e2);
+                if (! engine.save (e2)) alert ("Not saved", e2);
                 refresh();
-            }), true);
+            }, true, engine.projectName);
         }
         else if (r == 4)
         {
@@ -1146,7 +1141,7 @@ void MainComponent::projectMenu()
         {
             closeClip();
             if (! engine.load (dirs[r - 100], err) || err.isNotEmpty())
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Opened with problems", err);
+                alert ("Opened with problems", err);
             mixer->rebuild();
         }
         refresh();
@@ -1163,5 +1158,52 @@ void MainComponent::showView (const juce::String& v)
     else if (v == "ob37") openInstrument (0);
     else if (v == "pb100") openInstrument (1);
     else if (v == "fm4") { engine.addTrack (TrackType::instrument, "fm4"); refresh(); openInstrument ((int) engine.tracks.size() - 1); }
+}
+}
+
+namespace obs
+{
+void MainComponent::alert (const juce::String& title, const juce::String& message)
+{
+    obui::InlineDialog::show (this, title, message, { "OK" });
+}
+
+// A file browser in a sheet (JUCE's own file chooser would open a window of its own)
+void MainComponent::importAudioSheet (int index)
+{
+    struct Browser : public juce::Component, private juce::FileBrowserListener
+    {
+        Browser (std::function<void (const juce::File&)> pick)
+            : filter ("*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg", "*", "Audio files"),
+              browser (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                       juce::File::getSpecialLocation (juce::File::userHomeDirectory), &filter, nullptr),
+              onPick (std::move (pick))
+        {
+            addAndMakeVisible (browser);
+            addAndMakeVisible (importB);
+            browser.addListener (this);
+            importB.onClick = [this] { if (browser.getNumSelectedFiles() > 0) onPick (browser.getSelectedFile (0)); };
+        }
+        void resized() override
+        {
+            auto r = getLocalBounds().reduced (16);
+            importB.setBounds (r.removeFromBottom (44).removeFromRight (160));
+            browser.setBounds (r.withTrimmedBottom (10));
+        }
+        void selectionChanged() override {}
+        void fileClicked (const juce::File&, const juce::MouseEvent&) override {}
+        void fileDoubleClicked (const juce::File& f) override { if (f.existsAsFile()) onPick (f); }
+        void browserRootChanged (const juce::File&) override {}
+        juce::WildcardFileFilter filter;
+        juce::FileBrowserComponent browser;
+        juce::TextButton importB { "Import" };
+        std::function<void (const juce::File&)> onPick;
+    };
+    showSheet ("Import audio", std::make_unique<Browser> ([this, index] (const juce::File& f)
+    {
+        if (! f.existsAsFile()) return;
+        engine.importAudio (index, f, std::floor (engine.position() / 4) * 4);
+        closeSheet();
+    }));
 }
 }

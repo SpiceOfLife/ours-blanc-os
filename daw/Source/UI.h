@@ -24,6 +24,13 @@ public:
     void drawLinearSlider (juce::Graphics&, int, int, int, int, float, float, float, juce::Slider::SliderStyle, juce::Slider&) override;
     juce::Font getPopupMenuFont() override { return ui::font (17); }
     juce::Font getLabelFont (juce::Label&) override { return ui::font (15); }
+    // Pop-up menus (also combo boxes and OURS-BLANC 37's menus) are drawn inside the main component, not as windows.
+    juce::Component* getParentComponentForMenuOptions (const juce::PopupMenu::Options& o) override
+    {
+        if (auto* p = o.getParentComponent()) return p;
+        return menuHost.getComponent();
+    }
+    juce::Component::SafePointer<juce::Component> menuHost;
 };
 
 class PianoRoll;
@@ -100,6 +107,12 @@ private:
     juce::MidiKeyboardComponent keys { keyState, juce::MidiKeyboardComponent::horizontalKeyboard };
     std::unique_ptr<Sheet> sheet;
     std::unique_ptr<juce::FileChooser> chooser;
+    // Dialogs live inside this full-screen component, never in windows of their own: in the kiosk compositor a
+    // separate window ends up stretched or behind the main one while, being modal, it blocks every tap.
+public:
+    void alert (const juce::String& title, const juce::String& message);
+private:
+    void importAudioSheet (int trackIndex);
     bool showMixer = false, showKeys = false;
     juce::String lastSummary;
 };

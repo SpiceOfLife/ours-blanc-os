@@ -75,6 +75,8 @@ public:
             return;
         }
         window = std::make_unique<MainWindow> (*engine, args.contains ("--window") || args.contains ("--snapshot"));
+        if (args.contains ("--alert-test"))   // (a dialog over the full-screen window, for compositor tests)
+            juce::Timer::callAfterDelay (1500, [this] { if (auto* mc = dynamic_cast<MainComponent*> (window->getContentComponent())) mc->alert ("Alert test", "Tap OK."); });
         const int si = args.indexOf ("--snapshot");
         if (si >= 0 && si + 1 < args.size())
         {

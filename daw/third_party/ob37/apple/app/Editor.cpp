@@ -1,6 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "Editor.h"
 #include "PresetLibrary.h"
+#if JUCE_LINUX
+ #include "InlineDialog.h"   // ours-blanc Studio
+#endif
+
+// ours-blanc Studio (kiosk): dialogs go inside the app's window, never into windows of their own.
+static juce::Component* obDialogHost (juce::Component* c)
+{
+   #if JUCE_LINUX
+    if (c == nullptr) return nullptr;
+    auto* top = c->getTopLevelComponent();
+    if (auto* rw = dynamic_cast<juce::ResizableWindow*> (top))
+        if (auto* content = rw->getContentComponent()) return content;
+    return top;
+   #else
+    (void) c; return nullptr;
+   #endif
+}
+static bool obNativeChooser()
+{
+   #if JUCE_LINUX
+    return false;   // JUCE's own chooser, inside the window
+   #else
+    return true;
+   #endif
+}
 
 namespace
 {
@@ -1209,26 +1234,38 @@ private:
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { if (row < files.size()) loadInto (files[row], -1); }
     juce::File selected() const { const int r = list.getSelectedRow(); return r >= 0 && r < files.size() ? files[r] : juce::File(); }
 
-    void say (const juce::String& s) { juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "OURS-BLANC 37", s); }
+    void say (const juce::String& s)
+    {
+       #if JUCE_LINUX
+        obui::InlineDialog::show (obDialogHost (this), "OURS-BLANC 37", s, { "OK" });
+       #else
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "OURS-BLANC 37", s);
+       #endif
+    }
     void setLinkText (const juce::String& s) { link.setText (s, juce::dontSendNotification); }
 
     void saveCurrent()
     {
-        auto* w = new juce::AlertWindow ("Save the sound", "A name for the preset file:", juce::MessageBoxIconType::NoIcon);
         const int cur = obe_preset_current();
-        w->addTextEditor ("name", cur >= 0 ? juce::String ("P") + juce::String (cur + 1) + " " + obe_preset_name (cur) : juce::String (obe_preset_name (-1)));
+        const juce::String initial = cur >= 0 ? juce::String ("P") + juce::String (cur + 1) + " " + obe_preset_name (cur) : juce::String (obe_preset_name (-1));
+        juce::Component::SafePointer<PresetPanel> me (this);
+        auto store = [me] (const juce::String& text)
+        {
+            auto name = PresetLibrary::safeName (text);
+            uint8_t b[OBE_PRESET_MAX];
+            const int n = obe_preset_get (-1, name.toRawUTF8(), b, sizeof b);
+            if (n > 0) { PresetLibrary::get().save (name, b, (size_t) n); if (me != nullptr) me->refreshList(); }
+        };
+       #if JUCE_LINUX
+        obui::InlineDialog::show (obDialogHost (this), "Save the sound", "A name for the preset file:", { "Cancel", "Save" },
+                                  [store] (int b, const juce::String& text) { if (b == 1) store (text); }, true, initial);
+       #else
+        auto* w = new juce::AlertWindow ("Save the sound", "A name for the preset file:", juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor ("name", initial);
         w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w] (int r)
-        {
-            if (r == 1)
-            {
-                auto name = PresetLibrary::safeName (w->getTextEditorContents ("name"));
-                uint8_t b[OBE_PRESET_MAX];
-                const int n = obe_preset_get (-1, name.toRawUTF8(), b, sizeof b);
-                if (n > 0) { PresetLibrary::get().save (name, b, (size_t) n); refreshList(); }
-            }
-        }), true);
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([store, w] (int r) { if (r == 1) store (w->getTextEditorContents ("name")); }), true);
+       #endif
     }
     bool readPreset (const juce::File& f, juce::MemoryBlock& mb)
     {
@@ -1255,15 +1292,19 @@ private:
     {
         auto f = selected();
         if (! f.existsAsFile()) return;
+        juce::Component::SafePointer<PresetPanel> me (this);
+       #if JUCE_LINUX
+        obui::InlineDialog::show (obDialogHost (this), "Delete", "Delete " + f.getFileNameWithoutExtension() + "?", { "Cancel", "Delete" },
+                                  [me, f] (int b, const juce::String&) { if (b == 1) { f.deleteFile(); if (me != nullptr) me->refreshList(); } });
+       #else
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "Delete", "Delete " + f.getFileNameWithoutExtension() + "?",
-                                            "Delete", "Cancel", this, juce::ModalCallbackFunction::create ([this, f] (int r)
-        {
-            if (r == 1) { f.deleteFile(); refreshList(); }
-        }));
+                                            "Delete", "Cancel", this, juce::ModalCallbackFunction::create ([me, f] (int r)
+        { if (r == 1) { f.deleteFile(); if (me != nullptr) me->refreshList(); } }));
+       #endif
     }
     void importFiles()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Import presets", juce::File(), "*.obpreset");
+        chooser = std::make_unique<juce::FileChooser> ("Import presets", juce::File(), "*.obpreset", obNativeChooser(), false, obDialogHost (this));
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
                               [this] (const juce::FileChooser& fc)
         {
@@ -1291,7 +1332,7 @@ private:
 #if JUCE_IOS
         share = juce::ContentSharer::shareFilesScoped ({ juce::URL (f) }, [] (bool, const juce::String&) {}, this);
 #else
-        chooser = std::make_unique<juce::FileChooser> ("Export", juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (f.getFileName()), "*.obpreset");
+        chooser = std::make_unique<juce::FileChooser> ("Export", juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (f.getFileName()), "*.obpreset", obNativeChooser(), false, obDialogHost (this));
         chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [f] (const juce::FileChooser& fc)
         {
             auto r = fc.getResult();
@@ -1301,7 +1342,7 @@ private:
     }
     void chooseFolder()
     {
-        chooser = std::make_unique<juce::FileChooser> ("The presets' folder", PresetLibrary::get().folder());
+        chooser = std::make_unique<juce::FileChooser> ("The presets' folder", PresetLibrary::get().folder(), juce::String(), obNativeChooser(), false, obDialogHost (this));
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
         {
             auto r = fc.getResult();
@@ -1509,7 +1550,7 @@ private:
     }
     void add()
     {
-        chooser = std::make_unique<juce::FileChooser> ("A sound", juce::File(), formats.getWildcardForAllFormats());
+        chooser = std::make_unique<juce::FileChooser> ("A sound", juce::File(), formats.getWildcardForAllFormats(), obNativeChooser(), false, obDialogHost (this));
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
         {
             auto u = fc.getURLResult();
