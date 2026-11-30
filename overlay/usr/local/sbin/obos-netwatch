@@ -1,27 +1,44 @@
 #!/bin/sh
-# Wi-Fi watchdog: when iwd says the Surface is connected but no IPv4 address arrives (its DHCP stalled),
-# ask for one with busybox udhcpc instead; if that fails too, reconnect once in a while.
+# Addresses for Wi-Fi: iwd only associates (EnableNetworkConfiguration=false); this keeps a busybox udhcpc
+# running on the Wi-Fi interface while iwd says "connected" (renewing the lease), and stops it otherwise.
+# If no address arrives for a minute, it reconnects once.
 . /opt/obos/lib/net.sh
 LOG=/run/obos-netwatch.log
-noip=0; tries=0
-while sleep 5; do
+PID=/run/obos-udhcpc.pid
+log() { echo "$(date '+%H:%M:%S') $*" >> $LOG; }
+running() { [ -f $PID ] && kill -0 "$(cat $PID)" 2>/dev/null; }
+stop_dhcp() {
+  running && { kill "$(cat $PID)" 2>/dev/null; log "DHCP client stopped"; }
+  rm -f $PID
+  [ -n "$1" ] && ip -4 addr flush dev "$1" 2>/dev/null
+}
+dev_on=""; waited=0
+while :; do
   d=$(wifi_dev)
-  [ -n "$d" ] || { noip=0; continue; }
-  st=$(net_state)
-  case $st in
-    connecting|noip) noip=$((noip + 5)) ;;
-    *) noip=0; tries=0; continue ;;
-  esac
-  [ $noip -ge 20 ] || continue
-  tries=$((tries + 1))
-  echo "$(date '+%H:%M:%S') $d: no IPv4 for ${noip}s (state $st), DHCP attempt $tries" >> $LOG
-  busybox udhcpc -i "$d" -n -q -f -t 4 -T 3 -s /opt/obos/lib/udhcpc.script >> $LOG 2>&1 \
-    || echo "$(date '+%H:%M:%S') fallback DHCP got no answer" >> $LOG
-  if [ "$(net_state)" != online ] && [ $((tries % 3)) -eq 0 ]; then
-    net=$(iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//')
-    echo "$(date '+%H:%M:%S') reconnecting to $net" >> $LOG
-    iwctl station "$d" disconnect 2>/dev/null; sleep 2
-    [ -n "$net" ] && iwctl station "$d" connect "$net" 2>/dev/null
+  st=""
+  [ -n "$d" ] && st=$(iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *State *//p' | awk '{print $1}')
+  if [ "$st" = connected ]; then
+    if ! running || [ "$dev_on" != "$d" ]; then
+      stop_dhcp "$dev_on"
+      log "$d connected to $(iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//'), asking for an address"
+      busybox udhcpc -f -i "$d" -p $PID -t 6 -T 3 -A 4 -x hostname:ours-blanc -s /opt/obos/lib/udhcpc.script >> $LOG 2>&1 &
+      sleep 1
+      dev_on=$d; waited=0
+    fi
+    if ip -4 -o addr show dev "$d" 2>/dev/null | grep -q ' inet '; then waited=0
+    else
+      waited=$((waited + 2))
+      if [ $waited -ge 60 ]; then
+        log "$d: no address after 60 s, reconnecting"
+        net=$(iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//')
+        stop_dhcp "$d"; iwctl station "$d" disconnect 2>/dev/null; sleep 2
+        [ -n "$net" ] && iwctl station "$d" connect "$net" 2>/dev/null
+        waited=0
+      fi
+    fi
+  elif [ -n "$dev_on" ]; then
+    log "${dev_on}: ${st:-gone}"
+    stop_dhcp "$dev_on"; dev_on=""
   fi
-  noip=0
+  sleep 2
 done
