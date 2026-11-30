@@ -31,3 +31,21 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     if (url && url !== "about:blank") { await chrome.tabs.update(tab.openerTabId, { url, active: true }); chrome.tabs.remove(tab.id); }
   }
 });
+
+// ---- system overlay (shell.js): state and commands through the launcher's local server
+const LOCAL = "http://127.0.0.1:8080/cgi-bin/";
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "shell") {
+    fetch(LOCAL + "shell", { cache: "no-store" }).then((r) => r.json()).then(reply, () => reply(null));
+    return true;
+  }
+  if (msg?.type === "ctl") {
+    fetch(LOCAL + "control?" + new URLSearchParams(msg.params), { cache: "no-store" })
+      .then((r) => r.json()).then(reply, () => reply({ ok: false }));
+    return true;
+  }
+  if (msg?.type === "home") {
+    if (sender.tab) chrome.tabs.update(sender.tab.id, { url: HOME });
+    return false;
+  }
+});

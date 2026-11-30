@@ -45,6 +45,11 @@ libxcursor1
 libxrender1
 libxcomposite1
 
+# --- tablet: accelerometer for auto-rotation, boot animation ---
+iio-sensor-proxy
+plymouth
+plymouth-label
+
 # --- fonts (apps are in English and Japanese) ---
 fonts-noto-cjk
 fonts-inter

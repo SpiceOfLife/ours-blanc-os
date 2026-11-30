@@ -73,6 +73,16 @@ case $action in
       --setenv=PIPEWIRE_LATENCY="${BUFFER:-128}/${RATE:-48000}" \
       -p Nice=-5 "$BIN" >/dev/null 2>&1 || fail "could not start"
     ok ;;
+  # ---- the system overlay (status pill, control panel, lock screen) -> obos-inputd
+  volume) v=$(get value); case $v in up) shellcmd vol+ ;; down) shellcmd vol- ;; mute) shellcmd mute ;;
+            *[!0-9]*|"") fail "invalid volume" ;; *) shellcmd "vol $v" ;; esac; ok ;;
+  brightness) v=$(get value); case $v in *[!0-9]*|"") fail "invalid brightness" ;; esac; shellcmd "bright $v"; ok ;;
+  sleep)  shellcmd sleep; ok ;;
+  unlock) shellcmd unlock; ok ;;
+  activity) shellcmd activity; ok ;;
+  rotlock) v=$(get value); case $v in 0|1) ;; *) fail "invalid value" ;; esac; shellcmd "rotlock $v"; ROTLOCK=$v; save_conf; ok ;;
+  sleepafter) v=$(get value); case $v in 0|2|5|10|30) ;; *) fail "invalid minutes" ;; esac; SLEEP=$v; save_conf; ok ;;
+  windows) shellcmd windows; ok ;;
   relaunch)
     ( sleep 0.3; pkill -x chromium ) >/dev/null 2>&1 &
     ok ;;

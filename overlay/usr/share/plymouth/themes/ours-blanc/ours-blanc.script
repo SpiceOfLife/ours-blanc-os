@@ -1,0 +1,40 @@
+// ours-blanc OS boot animation: the wordmark fades in while a row of dots breathes underneath.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+W = Window.GetWidth(); H = Window.GetHeight();
+scale = W / 2160; if (scale < 0.5) scale = 0.5;
+
+logo_img = Image("logo.png");
+logo_img = logo_img.Scale(logo_img.GetWidth() * scale * 1.2, logo_img.GetHeight() * scale * 1.2);
+logo = Sprite(logo_img);
+logo.SetX(W / 2 - logo_img.GetWidth() / 2);
+logo.SetY(H / 2 - logo_img.GetHeight());
+logo.SetOpacity(0);
+
+dot_img = Image("dot.png");
+dot_img = dot_img.Scale(dot_img.GetWidth() * scale, dot_img.GetHeight() * scale);
+N = 5; gap = 40 * scale;
+for (i = 0; i < N; i++) {
+  dots[i] = Sprite(dot_img);
+  dots[i].SetX(W / 2 - (N - 1) * gap / 2 + i * gap - dot_img.GetWidth() / 2);
+  dots[i].SetY(H / 2 + 60 * scale);
+  dots[i].SetOpacity(0);
+}
+
+t = 0;
+fun refresh_cb() {
+  t++;
+  a = t / 40; if (a > 1) a = 1;
+  logo.SetOpacity(a);
+  for (i = 0; i < N; i++) {
+    p = Math.Sin((t / 9) - i * 0.7);
+    o = 0.25 + 0.75 * (p + 1) / 2;
+    dots[i].SetOpacity(o * a);
+    dots[i].SetY(H / 2 + 60 * scale - (p + 1) * 6 * scale);
+  }
+}
+Plymouth.SetRefreshFunction(refresh_cb);
+
+// password prompts / messages are not used (no disk encryption); keep them quiet
+fun message_cb(text) {}
+Plymouth.SetMessageFunction(message_cb);

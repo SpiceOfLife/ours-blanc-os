@@ -303,6 +303,8 @@ async function join(ssid, pass) {
 $("#join").onclick = () => join(pendingSsid, $("#pass").value);
 $("#pass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#join").click(); });
 $("#rescan").onclick = scan;
+// The control panel's Wi-Fi tile opens this page at #wifi.
+addEventListener("load", () => { if (location.hash === "#wifi") setTimeout(() => $("#wifiChoose").click(), 600); });
 $("#wifiChoose").onclick = async () => {
   if (!state.wifi.on) { if (!(await control({ action: "wifi", value: "on" })).ok) return; await refresh(); }
   openSheet("#wifiSheet"); scan();

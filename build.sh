@@ -124,6 +124,10 @@ if [ "${STUDIO:-1}" != 0 ]; then
   install -D -m 755 "$STUDIO_BIN" "$ROOT/opt/obos/studio/ours-blanc-studio"
 fi
 
+log "Building the shell daemon (obos-inputd)"
+command -v gcc >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc libc6-dev >/dev/null
+gcc -O2 -Wall -Wno-misleading-indentation -Wno-format-truncation -o "$ROOT/usr/local/sbin/obos-inputd" "$HERE/daemon/obos-inputd.c"
+
 log "Bundling web apps"
 python3 "$HERE/scripts/gen-apps-list.py" "$ROOT/opt/obos/www/apps.json" > "$ROOT/opt/obos/apps.list"
 if [ "${VENDOR_FONTS:-auto}" != no ]; then

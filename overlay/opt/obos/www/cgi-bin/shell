@@ -1,0 +1,7 @@
+#!/bin/sh
+# Fast state for the system overlay (polled about once a second): written by obos-inputd.
+. /opt/obos/lib/cgi.sh
+json_headers
+s=$(cat /run/obos/shell.json 2>/dev/null); [ -n "$s" ] || s='{"none":true}'
+d=$(wifi_dev); w=false; [ -n "$d" ] && ip -4 -o addr show dev "$d" 2>/dev/null | grep -q ' inet ' && w=true
+printf '%s,"wifi":%s,"sleepAfter":%s,"time":%s}\n' "${s%\}*}" "$w" "${SLEEP:-10}" "$(date +%s)"

@@ -41,6 +41,9 @@ printf 'DISPLAY=%s\nWAYLAND_DISPLAY=%s\nexport DISPLAY WAYLAND_DISPLAY\n' "${DIS
   > "${XDG_RUNTIME_DIR:-/tmp}/obos-session.env"
 echo "obos-session: DISPLAY=${DISPLAY:-none} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-none}"
 
+# Auto-rotation (accelerometer), unless locked in the control panel.
+/opt/obos/bin/obos-rotate &
+
 BROWSER=$(command -v chromium || true)
 if [ -z "$BROWSER" ]; then
   echo "obos-session: no browser in this build (smoke-test image)"; exec sleep infinity

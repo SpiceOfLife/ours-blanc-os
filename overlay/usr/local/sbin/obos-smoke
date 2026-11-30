@@ -26,6 +26,13 @@ r "cage log" "$(journalctl -b -u obos-kiosk -o cat 2>/dev/null | grep -iE 'xkb|k
 r diag "$(busybox wget -q -O - "$W?action=diag" 2>&1 | grep -v '^$' | head -12 | tr '\n' ';' | head -c 600)"
 r resolv.conf "$(readlink /etc/resolv.conf) resolved=$(systemctl is-active systemd-resolved) timesyncd=$(systemctl is-enabled systemd-timesyncd 2>&1)"
 r netstate "$(. /opt/obos/lib/net.sh; net_state) netwatch=$(systemctl is-active obos-netwatch) update-check=$(/usr/local/sbin/obos-update check 2>&1 | grep -o '"online":{[^}]*}')"
+r inputd "$(systemctl is-active obos-inputd) $(busybox wget -q -O - http://127.0.0.1:8080/cgi-bin/shell)"
+busybox wget -q -O /dev/null "$W?action=volume&value=40"; sleep 2
+r shell-volume "$(grep -o '"volume":[0-9-]*' /run/obos/shell.json)"
+busybox wget -q -O /dev/null "$W?action=sleep"; sleep 1; a=$(grep -o '"asleep":[a-z]*,"locked":[a-z]*' /run/obos/shell.json)
+busybox wget -q -O /dev/null "$W?action=unlock"; sleep 1; b=$(grep -o '"asleep":[a-z]*,"locked":[a-z]*' /run/obos/shell.json)
+r shell-lock "sleep: $a | unlock: $b"
+r plymouth "$(plymouth-set-default-theme 2>/dev/null) rotate=$(pgrep -fc obos-rotate)"
 r wifi-persist "restore=$(systemctl show -p Result --value obos-wifi-restore) path=$(systemctl is-active obos-wifi-save.path)"
 r KEYWAIT ok          # host presses keys now; the launcher reports them
 for _ in $(seq 1 45); do [ -s /tmp/obos-lastkey ] && break; sleep 2; done

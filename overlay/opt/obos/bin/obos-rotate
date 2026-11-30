@@ -1,0 +1,19 @@
+#!/bin/sh
+# Auto-rotation, inside the kiosk session: follows the accelerometer (iio-sensor-proxy) with wlr-randr.
+# The control panel's Rotation tile locks it (/run/obos/rotation-lock).
+command -v monitor-sensor >/dev/null || exit 0
+OUTPUT=$(wlr-randr 2>/dev/null | awk '/^[^ ]/ {print $1; exit}')
+[ -n "$OUTPUT" ] || exit 0
+cur=normal
+apply() {
+  [ -e /run/obos/rotation-lock ] && return
+  case $1 in normal) t=normal ;; left-up) t=90 ;; right-up) t=270 ;; bottom-up) t=180 ;; *) return ;; esac
+  [ "$t" = "$cur" ] && return
+  wlr-randr --output "$OUTPUT" --transform "$t" && cur=$t && echo "obos-rotate: $OUTPUT $t"
+}
+monitor-sensor --accel 2>/dev/null | while read -r line; do
+  case $line in
+    *"orientation changed:"*) apply "${line##*: }" ;;
+    *"Has accelerometer (orientation:"*) o=${line##*orientation: }; apply "${o%)*}" ;;
+  esac
+done

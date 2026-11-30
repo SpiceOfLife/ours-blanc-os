@@ -10,7 +10,8 @@ param() {  # param NAME [string]  -> url-decoded value from QUERY_STRING (or giv
 jstr() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\000-\037')"; }
 json_headers() { printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'; }
 save_conf() {
-  printf 'BUFFER=%s\nRATE=%s\nWIFI=%s\n' "${BUFFER:-128}" "${RATE:-48000}" "${WIFI:-off}" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+  printf 'BUFFER=%s\nRATE=%s\nWIFI=%s\nSLEEP=%s\nROTLOCK=%s\n' "${BUFFER:-128}" "${RATE:-48000}" "${WIFI:-off}" "${SLEEP:-10}" "${ROTLOCK:-0}" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
 }
 
 . /opt/obos/lib/net.sh
+shellcmd() { [ -p /run/obos/cmd ] && timeout 2 sh -c 'printf "%s\n" "$1" > /run/obos/cmd' _ "$1"; }

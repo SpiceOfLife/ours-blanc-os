@@ -1,0 +1,4 @@
+# Tie the built-in touchscreen and pen to the built-in panel, so touches follow the screen when it rotates
+# (wlroots applies the output's rotation to input devices mapped to that output).
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", ENV{WL_OUTPUT}="eDP-1"
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TABLET}=="1", ENV{WL_OUTPUT}="eDP-1"

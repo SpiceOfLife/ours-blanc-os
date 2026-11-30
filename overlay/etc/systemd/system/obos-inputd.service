@@ -1,0 +1,12 @@
+[Unit]
+Description=ours-blanc OS shell daemon (screen sleep, lock, volume keys, Type Cover, battery/CPU)
+After=systemd-udevd.service
+
+[Service]
+ExecStart=/usr/local/sbin/obos-inputd
+Restart=always
+RestartSec=2
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
