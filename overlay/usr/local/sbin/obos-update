@@ -70,10 +70,15 @@ ver_of() { local b; b=$(basename "$1" .iso); echo "${b#"$NAME"-}"; }
 cmd_check() {
   local reason ok=true online="" oerr="" usb="" prev=""
   reason=$(can_update) || ok=false
-  if [ -n "$(cat /sys/class/net/*/operstate 2>/dev/null | grep -x up)" ]; then
+  . /opt/obos/lib/net.sh
+  local net; net=$(net_state)
+  if [ "$net" = online ]; then
     online=$(online_version) || oerr="Could not reach GitHub"
     [ -z "$online" ] && [ -z "$oerr" ] && oerr="No release found"
-  else oerr="Wi-Fi is off"; fi
+    if [ -n "$oerr" ] && [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" != yes ] && [ "$(date +%Y)" -lt 2026 ]; then
+      oerr="$oerr (the clock is wrong: $(date +%Y-%m-%d))"
+    fi
+  else oerr=$(net_message "$net"); fi
   for f in $(usb_isos); do usb="$usb${usb:+,}{\"version\":$(jstr "$(ver_of "$f")"),\"path\":$(jstr "$f")}"; done
   [ -f "$MED/$OTHER/obos.id" ] && prev=$(cat "$MED/$OTHER/obos.id")
   printf '{"current":%s,"slot":%s,"canUpdate":%s,"reason":%s,"online":{"version":%s,"error":%s},"usb":[%s],"previous":%s,"pending":%s,"last":%s}\n' \

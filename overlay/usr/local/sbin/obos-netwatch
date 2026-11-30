@@ -1,0 +1,27 @@
+#!/bin/sh
+# Wi-Fi watchdog: when iwd says the Surface is connected but no IPv4 address arrives (its DHCP stalled),
+# ask for one with busybox udhcpc instead; if that fails too, reconnect once in a while.
+. /opt/obos/lib/net.sh
+LOG=/run/obos-netwatch.log
+noip=0; tries=0
+while sleep 5; do
+  d=$(wifi_dev)
+  [ -n "$d" ] || { noip=0; continue; }
+  st=$(net_state)
+  case $st in
+    connecting|noip) noip=$((noip + 5)) ;;
+    *) noip=0; tries=0; continue ;;
+  esac
+  [ $noip -ge 20 ] || continue
+  tries=$((tries + 1))
+  echo "$(date '+%H:%M:%S') $d: no IPv4 for ${noip}s (state $st), DHCP attempt $tries" >> $LOG
+  busybox udhcpc -i "$d" -n -q -f -t 4 -T 3 -s /opt/obos/lib/udhcpc.script >> $LOG 2>&1 \
+    || echo "$(date '+%H:%M:%S') fallback DHCP got no answer" >> $LOG
+  if [ "$(net_state)" != online ] && [ $((tries % 3)) -eq 0 ]; then
+    net=$(iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//')
+    echo "$(date '+%H:%M:%S') reconnecting to $net" >> $LOG
+    iwctl station "$d" disconnect 2>/dev/null; sleep 2
+    [ -n "$net" ] && iwctl station "$d" connect "$net" 2>/dev/null
+  fi
+  noip=0
+done

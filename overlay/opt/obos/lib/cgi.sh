@@ -12,4 +12,5 @@ json_headers() { printf 'Content-Type: application/json\r\nCache-Control: no-sto
 save_conf() {
   printf 'BUFFER=%s\nRATE=%s\nWIFI=%s\n' "${BUFFER:-128}" "${RATE:-48000}" "${WIFI:-off}" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
 }
-wifi_dev() { iwctl device list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '$1 ~ /^wl/ {print $1; exit}'; }
+
+. /opt/obos/lib/net.sh

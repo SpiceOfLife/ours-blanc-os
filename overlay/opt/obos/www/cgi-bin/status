@@ -18,7 +18,9 @@ dev=$(wifi_dev); wifi_on=false; wifi_net=""
 if [ -n "$dev" ]; then
   iwctl device "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -q 'Powered *on' && wifi_on=true
   wifi_net=$(iwctl station "$dev" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *Connected network *//p' | sed 's/ *$//')
+  wifi_ip=$(ip -4 -o addr show dev "$dev" 2>/dev/null | awk '{print $4; exit}')
 fi
+net=$(net_state)
 # Display: driver + active mode, for diagnosing scaling problems.
 disp=""
 for c in /sys/class/drm/card*-*; do
@@ -36,5 +38,5 @@ printf '"version":%s,"kernel":%s,"realtime":%s,"governor":%s,"cpuTemp":%s,"memAv
   "$(jstr "$(cat /etc/obos-release 2>/dev/null)")" "$(jstr "$(uname -r)")" "$rt" "$(jstr "$gov")" "$temp" "${memfree:-0}" "$(jstr "$load")"
 printf '"audio":{"output":%s,"input":%s,"usb":%s,"buffer":%s,"rate":%s},' \
   "$(jstr "$sink")" "$(jstr "$src")" "$usb" "${BUFFER:-128}" "${RATE:-48000}"
-printf '"wifi":{"present":%s,"on":%s,"network":%s}}\n' \
-  "$([ -n "$dev" ] && echo true || echo false)" "$wifi_on" "$(jstr "$wifi_net")"
+printf '"wifi":{"present":%s,"on":%s,"network":%s,"ip":%s,"state":%s}}\n' \
+  "$([ -n "$dev" ] && echo true || echo false)" "$wifi_on" "$(jstr "$wifi_net")" "$(jstr "${wifi_ip:-}")" "$(jstr "$net")"

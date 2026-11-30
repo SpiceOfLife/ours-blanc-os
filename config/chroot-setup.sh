@@ -12,6 +12,7 @@ printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 
 # --- the one and only user ---
 id musician >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash musician
+usermod -aG systemd-journal musician 2>/dev/null || true   # (Diagnostics shows the Wi-Fi log)
 for g in audio video input render netdev plugdev; do
   getent group "$g" >/dev/null || groupadd -r "$g"
   usermod -aG "$g" musician
@@ -30,7 +31,7 @@ systemctl enable obos-kiosk.service obos-tune.service obos-update-confirm.servic
 systemctl enable obos-smoke.service   # inert unless booted with obos.smoke
 [ "${SMOKE:-0}" = 1 ] && systemctl mask serial-getty@ttyS0.service
 systemctl enable iwd.service systemd-resolved.service systemd-timesyncd.service 2>/dev/null || true
-systemctl enable obos-wifi-restore.service obos-wifi-save.path
+systemctl enable obos-wifi-restore.service obos-wifi-save.path obos-netwatch.service
 # Name resolution goes through systemd-resolved (iwd hands it the DNS servers from DHCP).
 # debootstrap leaves the build machine's resolv.conf here otherwise.
 ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf

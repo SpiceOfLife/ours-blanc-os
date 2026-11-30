@@ -1,0 +1,12 @@
+[Unit]
+Description=ours-blanc OS Wi-Fi watchdog (DHCP fallback)
+After=iwd.service
+Wants=iwd.service
+
+[Service]
+ExecStart=/usr/local/sbin/obos-netwatch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

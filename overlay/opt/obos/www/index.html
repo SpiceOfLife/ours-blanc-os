@@ -230,7 +230,9 @@ function render() {
       + (s.lastKey ? " · last key: " + s.lastKey : "");
   const w = s.wifi;
   $("#wifi").checked = !!w.on; $("#wifi").disabled = !w.present;
-  $("#wifiSub").textContent = !w.present ? "No Wi-Fi hardware" : w.on ? (w.network ? "Connected to " + w.network : "On — not connected") : "Off — bundled apps work offline";
+  $("#wifiSub").textContent = !w.present ? "No Wi-Fi hardware" : w.on ? (w.network ? (w.state === "online" ? "Connected to " + w.network + (w.ip ? " · " + w.ip.split("/")[0] : "")
+      : w.state === "connecting" ? "Connecting to " + w.network + "… (getting an IP address)"
+      : "Connected to " + w.network + " — no internet (" + (w.ip ? "no route" : "no IP address") + ")") : "On — not connected") : "Off — bundled apps work offline";
   renderAudioControls();
 }
 

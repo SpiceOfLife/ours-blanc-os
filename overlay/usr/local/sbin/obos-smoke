@@ -25,6 +25,7 @@ r input "$(grep '^N: Name' /proc/bus/input/devices | cut -d'"' -f2 | paste -sd'|
 r "cage log" "$(journalctl -b -u obos-kiosk -o cat 2>/dev/null | grep -iE 'xkb|keymap|keyboard|seat|error' | tail -4 | tr '\n' ' ' | head -c 400)"
 r diag "$(busybox wget -q -O - "$W?action=diag" 2>&1 | grep -v '^$' | head -12 | tr '\n' ';' | head -c 600)"
 r resolv.conf "$(readlink /etc/resolv.conf) resolved=$(systemctl is-active systemd-resolved) timesyncd=$(systemctl is-enabled systemd-timesyncd 2>&1)"
+r netstate "$(. /opt/obos/lib/net.sh; net_state) netwatch=$(systemctl is-active obos-netwatch) update-check=$(/usr/local/sbin/obos-update check 2>&1 | grep -o '"online":{[^}]*}')"
 r wifi-persist "restore=$(systemctl show -p Result --value obos-wifi-restore) path=$(systemctl is-active obos-wifi-save.path)"
 r KEYWAIT ok          # host presses keys now; the launcher reports them
 for _ in $(seq 1 45); do [ -s /tmp/obos-lastkey ] && break; sleep 2; done

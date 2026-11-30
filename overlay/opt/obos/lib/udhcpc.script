@@ -1,0 +1,13 @@
+#!/bin/sh
+# busybox udhcpc hook for obos-netwatch (only used when iwd's own DHCP did not give the Wi-Fi an address)
+case $1 in
+  bound|renew)
+    ip -4 addr flush dev "$interface"
+    ip -4 addr add "$ip/${mask:-24}" dev "$interface"
+    for r in $router; do ip -4 route replace default via "$r" dev "$interface"; break; done
+    [ -n "$dns" ] && resolvectl dns "$interface" $dns 2>/dev/null
+    resolvectl domain "$interface" '~.' 2>/dev/null
+    echo "$(date '+%H:%M:%S') fallback DHCP: $ip via ${router:-?} dns ${dns:-?}" >> /run/obos-netwatch.log ;;
+  deconfig) ip -4 addr flush dev "$interface" 2>/dev/null ;;
+esac
+exit 0

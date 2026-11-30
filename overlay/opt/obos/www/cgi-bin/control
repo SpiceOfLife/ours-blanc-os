@@ -37,6 +37,10 @@ case $action in
     echo; echo "== Input devices"
     awk '/^N: Name=/{n=$0; sub(/^N: Name=/,"",n)} /^H: Handlers=/{h=$0; sub(/^H: Handlers=/,"",h)} /^B: EV=/{print n " | " h " | " $2}' /proc/bus/input/devices
     echo; echo "== Network"
+    . /opt/obos/lib/net.sh
+    d=$(wifi_dev)
+    echo "state: $(net_state)  device: ${d:-none}  operstate: $(cat /sys/class/net/${d:-none}/operstate 2>/dev/null)  driver: $(basename "$(readlink -f /sys/class/net/${d:-none}/device/driver 2>/dev/null)" 2>/dev/null)"
+    [ -n "$d" ] && iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'State|Connected network|RSSI|Frequency|Security' | sed 's/^ */  /'
     echo "resolv.conf -> $(readlink /etc/resolv.conf || echo '(regular file)')"
     ip -br addr 2>&1 | grep -v '^lo'; ip route 2>&1 | head -3
     resolvectl dns 2>&1 | grep -v ': *$' | head -4
@@ -44,6 +48,9 @@ case $action in
     echo "time: $(date '+%Y-%m-%d %H:%M %Z')  sync: $(timedatectl show -p NTPSynchronized --value 2>&1)"
     echo "Wi-Fi setting: $(grep WIFI "$CONF" 2>/dev/null)  known networks: $(iwctl known-networks list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk 'NR>4 && NF {print $1}' | paste -sd, -)"
     echo "persistence: $(findmnt -no SOURCE,TARGET /home 2>/dev/null | head -1) | $(findmnt -no SOURCE /var/lib/iwd 2>/dev/null | head -1)"
+    echo "dhcp fallback: $(tail -n 2 /run/obos-netwatch.log 2>/dev/null | tr '\n' ' ')"
+    echo; echo "== Wi-Fi log (iwd)"
+    journalctl -b -u iwd -o short-monotonic --no-pager 2>/dev/null | tail -n 14 | cut -c1-160
     echo; echo "== Kernel messages (USB / HID)"
     dmesg 2>&1 | grep -iE 'hid|type ?cover|045e|usb [0-9]+-|input:' | tail -n 60
     exit 0 ;;

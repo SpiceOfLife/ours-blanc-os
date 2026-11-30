@@ -55,9 +55,19 @@ function readTokenFromUrl() {
 function token() {
   try { const t = JSON.parse(sessionStorage.getItem("obos-token")); return t && t.exp > Date.now() ? t.token : null; } catch { return null; }
 }
-function signIn(next, prompt = "none") {
+// Can we reach Google? (navigator.onLine only says whether the Surface has an IP address; this asks the network.)
+async function googleReachable() {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000);
+  try { await fetch("https://www.gstatic.com/generate_204", { mode: "no-cors", cache: "no-store", signal: c.signal }); return true; }
+  catch { return false; } finally { clearTimeout(t); }
+}
+async function signIn(next, prompt = "none") {
   if (!settings.clientId) { openSettings(); toast("Enter your Google OAuth client ID first (Settings → Advanced)", 4000); $("#clientId").focus(); return; }
-  if (!navigator.onLine) { toast("Turn on Wi-Fi in the launcher to connect to Google Drive"); return; }
+  if (!(await googleReachable())) {
+    toast(navigator.onLine ? "Can't reach Google — check the internet connection (launcher → System → Diagnostics)"
+                           : "No internet: Wi-Fi has no IP address yet (launcher → System → Diagnostics)", 5000);
+    return;
+  }
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.search = new URLSearchParams({ client_id: settings.clientId, redirect_uri: REDIRECT, response_type: "token",
     scope: SCOPE, include_granted_scopes: "true", state: next, prompt }).toString();
