@@ -49,6 +49,8 @@ case $action in
     echo "Wi-Fi setting: $(grep WIFI "$CONF" 2>/dev/null)  known networks: $(iwctl known-networks list 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk 'NR>4 && NF {print $1}' | paste -sd, -)"
     echo "persistence: $(findmnt -no SOURCE,TARGET /home 2>/dev/null | head -1) | $(findmnt -no SOURCE /var/lib/iwd 2>/dev/null | head -1)"
     echo "dhcp fallback: $(tail -n 2 /run/obos-netwatch.log 2>/dev/null | tr '\n' ' ')"
+    echo; echo "== Wi-Fi driver"
+    dmesg 2>/dev/null | grep -iE 'mwifiex|mlan0|wlan0|iwlwifi|brcm|ath|cfg80211' | tail -n 10 | cut -c1-160
     echo; echo "== Wi-Fi log (iwd)"
     journalctl -b -u iwd -o short-monotonic --no-pager 2>/dev/null | tail -n 14 | cut -c1-160
     echo; echo "== Kernel messages (USB / HID)"
