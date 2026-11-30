@@ -66,7 +66,7 @@
   @keyframes bob { 50% { transform: translateY(-6px); } }
 </style>
 <div class="pill" id="pill"><span class="bat" id="bat"></span><span id="cpu"></span><span id="clock"></span></div>
-<div class="osd" id="osd"><div class="row"><span id="osdIcon">🔊</span><div class="bar"><b id="osdBar"></b></div><span class="n" id="osdN"></span></div></div>
+<div class="osd" id="osd"><div class="row"><span id="osdIcon"></span><div class="bar"><b id="osdBar"></b></div><span class="n" id="osdN"></span></div></div>
 <div class="edge" id="edge" title="Control panel"></div>
 <div class="scrim" id="scrim"></div>
 <div class="panel" id="panel" role="dialog" aria-label="Control panel">
@@ -115,7 +115,7 @@
     if (b >= 0) {
       const cls = st.charging ? "chg" : b <= 15 ? "low" : "";
       $("bat").className = "bat " + cls;
-      $("bat").innerHTML = `<i><b style="width:${Math.max(2, Math.round(b * 0.16))}px"></b></i>${b}%${st.charging ? " ⚡" : ""}`;
+      $("bat").innerHTML = `<i><b style="width:${Math.max(2, Math.round(b * 0.16))}px"></b></i>${b}%`;
       $("tBat").textContent = `${b}%${st.charging ? " · charging" : ""}`;
       $("lBat").textContent = `${st.charging ? "Charging · " : ""}${b}%`;
     } else { $("bat").textContent = ""; $("tBat").textContent = "No battery"; $("lBat").textContent = ""; }
@@ -134,7 +134,10 @@
   }
   function showOsd() {
     if (!st || st.volume < 0) return;
-    $("osdIcon").textContent = st.muted || st.volume === 0 ? "🔇" : st.volume < 34 ? "🔈" : st.volume < 67 ? "🔉" : "🔊";
+    const waves = st.muted || st.volume === 0 ? '<path d="M16 9l5 6M21 9l-5 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
+      : (st.volume >= 34 ? '<path d="M16 8.5a5 5 0 0 1 0 7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' : "")
+        + (st.volume >= 67 ? '<path d="M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' : "");
+    $("osdIcon").innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff"/>${waves}</svg>`;
     $("osdBar").style.width = (st.muted ? 0 : st.volume) + "%";
     $("osdN").textContent = st.muted ? "Mute" : st.volume;
     $("osd").classList.add("show");
