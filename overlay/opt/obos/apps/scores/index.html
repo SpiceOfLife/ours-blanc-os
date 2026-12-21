@@ -31,6 +31,7 @@
       <h3>No scores yet</h3>
       <p>Connect Google Drive and choose the folders that hold your sheet music.<br>They are downloaded to this Surface, so they open instantly — even offline on stage.</p>
       <button class="filled" id="emptyConnect">Connect Google Drive</button>
+      <button class="link" id="emptyUsb" style="margin-top:12px">Import from USB stick or SD card…</button>
     </div>
   </div>
 </section>
@@ -72,6 +73,7 @@
   <div class="group">
     <div class="row"><div class="t">Account<small id="acct">Not connected</small></div><button class="link" id="connectBtn">Connect</button></div>
     <div class="row btn" id="addFolder"><div class="t accent">Add folder…</div></div>
+    <div class="row btn" id="importUsb"><div class="t accent">Import from USB stick or SD card…</div></div>
   </div>
   <div class="group" id="sourceList"></div>
   <p class="footnote">Only PDF and image files in these folders (and their sub-folders) are downloaded. Sync again to pick up changes.</p>
@@ -98,6 +100,13 @@
   <div class="bar"><button class="link" data-close>Cancel</button><b id="folderTitle">My Drive</b><button class="link" id="folderUse">Add</button></div>
   <div class="crumbs" id="crumbs"></div>
   <div class="group" id="folderList"></div>
+</div></div>
+
+<div class="scrim" id="usbSheet"><div class="sheet tall">
+  <div class="bar"><button class="link" data-close>Done</button><b id="usbTitle">USB / SD</b><button class="link" id="usbAll" hidden>Import All</button></div>
+  <div class="crumbs" id="usbCrumbs"></div>
+  <div class="group" id="usbList"></div>
+  <p class="footnote" id="usbNote">Plug in a USB stick or an SD card with PDF scores. Imported scores stay on this Surface, next to the ones from Google Drive.</p>
 </div></div>
 
 <div class="toast" id="toast"></div>

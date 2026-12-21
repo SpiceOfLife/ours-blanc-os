@@ -12,8 +12,29 @@ stop_dhcp() {
   rm -f $PID
   [ -n "$1" ] && ip -4 addr flush dev "$1" 2>/dev/null
 }
+# Wired links (USB Ethernet adapters, phone USB tethering): one udhcpc per interface with a cable/carrier.
+wired() {
+  for n in /sys/class/net/*; do
+    i=${n##*/}
+    case $i in lo|wl*|mlan*|uap*|p2p*|docker*|veth*) continue ;; esac
+    [ -d "$n/wireless" ] && continue
+    [ "$(cat $n/type 2>/dev/null)" = 1 ] || continue          # Ethernet-like only
+    ip link set "$i" up 2>/dev/null
+    pf=/run/obos-udhcpc-$i.pid
+    if [ "$(cat $n/carrier 2>/dev/null)" = 1 ]; then
+      if ! { [ -f $pf ] && kill -0 "$(cat $pf)" 2>/dev/null; }; then
+        log "$i: cable/tethering connected, asking for an address"
+        busybox udhcpc -f -i "$i" -p $pf -t 6 -T 3 -A 4 -x hostname:ours-blanc -s /opt/obos/lib/udhcpc.script >> $LOG 2>&1 &
+      fi
+    elif [ -f $pf ]; then
+      kill "$(cat $pf)" 2>/dev/null; rm -f $pf; ip -4 addr flush dev "$i" 2>/dev/null; log "$i: disconnected"
+    fi
+  done
+}
+
 dev_on=""; waited=0
 while :; do
+  wired
   d=$(wifi_dev)
   st=""
   [ -n "$d" ] && st=$(iwctl station "$d" show 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^ *State *//p' | awk '{print $1}')

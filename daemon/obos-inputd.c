@@ -38,6 +38,7 @@ static double now_s (void) { struct timespec t; clock_gettime (CLOCK_MONOTONIC, 
 static double last_activity;
 static int asleep, locked, tablet, lid_closed, rot_lock, brightness_saved = -1, seq, vol = -1, muted, vol_seq;
 static int cpu = 0, battery = -1, charging = 0, bright_pct = -1;
+static double started_at, lid_changed_at = -1;   // the cover only counts once it has stayed put for 2 s, never in the first minute
 
 static void logf_ (const char* fmt, ...)
 {
@@ -310,7 +311,7 @@ int main (void)
     find_backlight();
     update_bright_pct();
     rot_lock = conf_rotlock();
-    last_activity = now_s();
+    last_activity = started_at = now_s();
     scan_devs();
     read_volume();
     write_state();
@@ -346,7 +347,8 @@ int main (void)
                         if (e->type == EV_SW && e->code == SW_LID)
                         {
                             lid_closed = e->value != 0;
-                            if (lid_closed) screen_sleep (1); else screen_wake();
+                            lid_changed_at = t;
+                            if (! lid_closed) screen_wake();
                             continue;
                         }
                         if (devs[i].grabbed) continue;   // the folded-back cover does nothing
@@ -389,6 +391,7 @@ int main (void)
         {
             next_tick = t + 1;
             sample_cpu(); sample_battery(); update_bright_pct();
+            if (lid_closed && lid_changed_at >= 0 && t - lid_changed_at > 2.0 && t - started_at > 60.0) { lid_changed_at = -1; screen_sleep (1); }
             const int mins = sleep_minutes();
             if (! asleep && mins > 0 && t - last_activity > mins * 60.0)
             {

@@ -115,6 +115,7 @@
   <h2>System</h2>
   <div class="group">
     <div class="row"><div class="t">Keyboard<small id="kbdSub">—</small></div></div>
+    <div class="row btn" id="drivesBtn"><div class="t">USB &amp; SD…<small>Back up Studio projects and settings, restore them, eject a drive.</small></div></div>
     <div class="row btn" id="diagBtn"><div class="t">Diagnostics…<small>USB, keyboard and input devices — take a photo to report a problem.</small></div></div>
     <div class="row btn" id="updateBtn"><div class="t">Software Update<small id="updateSub">Check for a new version of ours-blanc OS</small></div></div>
     <div class="row btn" id="reboot"><div class="t">Restart</div></div>
@@ -128,6 +129,13 @@
   <div class="sheet">
     <div class="bar"><button class="link" data-close>Cancel</button><b>Wi-Fi</b><button class="link" id="rescan">Scan</button></div>
     <div class="group" id="nets"><div class="row"><div class="t">Scanning…</div></div></div>
+  </div>
+</div>
+<div class="scrim" id="drivesSheet" role="dialog" aria-modal="true" aria-label="USB and SD">
+  <div class="sheet">
+    <div class="bar"><span style="width:60px"></span><b>USB &amp; SD</b><button class="link" data-close>Done</button></div>
+    <div class="group" id="drivesList"><div class="row"><div class="t">Looking for drives…</div></div></div>
+    <p class="footnote" style="padding:0 16px 14px">Backups go to the drive's <b>ours-blanc</b> folder. Scores: open Scores → Settings → Import from USB stick or SD card.</p>
   </div>
 </div>
 <div class="scrim" id="diagSheet" role="dialog" aria-modal="true" aria-label="Diagnostics">
@@ -243,6 +251,50 @@ addEventListener("keydown", (e) => {
   const k = (e.code || e.key || "").replace(/[^A-Za-z0-9]/g, "");
   if (k) navigator.sendBeacon(`/cgi-bin/control?action=lastkey&value=${k}`);
 }, true);
+
+// USB sticks / SD cards: back up and restore Studio projects, eject
+async function files(params) { return (await fetch("/cgi-bin/files?" + new URLSearchParams(params), { cache: "no-store" })).json(); }
+const gb = (b) => (b / 1073741824).toFixed(1) + " GB";
+async function renderDrives() {
+  const list = $("#drivesList");
+  let j; try { j = await files({ op: "drives" }); } catch { j = { drives: [] }; }
+  list.innerHTML = "";
+  if (!j.drives?.length) {
+    list.innerHTML = `<div class="row"><div class="t">No USB stick or SD card<small>Plug one in — it appears here after a few seconds.</small></div></div>`;
+    if ($("#drivesSheet").classList.contains("open")) setTimeout(renderDrives, 3000);
+    return;
+  }
+  for (const d of j.drives) {
+    const head = document.createElement("div"); head.className = "row";
+    head.innerHTML = `<div class="t"><b></b><small>${d.kind} · ${gb(d.free)} free of ${gb(d.size)}</small></div><button class="link">Eject</button>`;
+    head.querySelector("b").textContent = d.label;
+    head.querySelector("button").onclick = async () => {
+      const r = await files({ op: "eject", drive: d.path });
+      toast(r.ok ? `${d.label} can be unplugged` : r.error); renderDrives();
+    };
+    list.appendChild(head);
+    const back = document.createElement("div"); back.className = "row btn";
+    back.innerHTML = `<div class="t accent">Back up projects &amp; settings to ${d.kind === "SD" ? "this card" : "this drive"}</div>`;
+    back.onclick = async () => {
+      back.querySelector(".t").textContent = "Backing up…";
+      const r = await files({ op: "backup", drive: d.path });
+      toast(r.ok ? `Backed up ${r.projects} project${r.projects === 1 ? "" : "s"}` : r.error); renderDrives();
+    };
+    list.appendChild(back);
+    const b = await files({ op: "backups", drive: d.path });
+    for (const k of (b.backups || []).reverse().slice(0, 5)) {
+      const r = document.createElement("div"); r.className = "row";
+      const m = k.name.match(/backup-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/);
+      r.innerHTML = `<div class="t">${m ? `Backup ${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : k.name}<small>${k.projects} project${k.projects === 1 ? "" : "s"}</small></div><button class="link">Restore</button>`;
+      r.querySelector("button").onclick = async () => {
+        const x = await files({ op: "restore", path: k.path });
+        toast(x.ok ? `Restored ${x.projects} project${x.projects === 1 ? "" : "s"} — open them in Studio` : x.error);
+      };
+      list.appendChild(r);
+    }
+  }
+}
+$("#drivesBtn").onclick = () => { openSheet("#drivesSheet"); renderDrives(); };
 
 $("#diagBtn").onclick = async () => {
   $("#diagText").textContent = "Loading…"; openSheet("#diagSheet");

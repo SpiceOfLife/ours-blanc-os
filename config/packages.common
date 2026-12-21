@@ -47,6 +47,8 @@ libxcomposite1
 
 # --- tablet: accelerometer for auto-rotation, boot animation ---
 iio-sensor-proxy
+# iPhone USB tethering (pairing "Trust this computer")
+usbmuxd
 plymouth
 plymouth-label
 

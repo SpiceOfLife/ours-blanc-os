@@ -77,6 +77,8 @@ grep -qE 'SMOKE studio-render +RENDER .*peak=0\.0*[1-9]' "$OUT/results.txt" || {
 grep -qE 'SMOKE studio-selftest +SELFTEST ok' "$OUT/results.txt" || { echo "Studio recording/save self-test failed"; exit 1; }
 grep -qE 'SMOKE studio +unit=active xwayland=[0-9]' "$OUT/results.txt" || { echo "Studio did not start from the launcher"; exit 1; }
 grep -q 'STUDIO-SCREEN SHOWN' "$OUT/results.txt" || { echo "Studio is not on screen"; exit 1; }
+grep -qE 'SMOKE netstate +online' "$OUT/results.txt" || { echo "no network over the (virtual) Ethernet cable: DHCP via obos-netwatch failed"; exit 1; }
+grep -qE 'SMOKE files +\{"ok":true,"drives":' "$OUT/results.txt" || { echo "USB/SD drive listing failed"; exit 1; }
 grep -qE 'SMOKE inputd +active .*"cpu":[0-9]+' "$OUT/results.txt" || { echo "shell daemon not running"; exit 1; }
 grep -qE 'SMOKE shell-volume +"volume":40' "$OUT/results.txt" || { echo "volume control does not work"; exit 1; }
 grep -qE 'SMOKE shell-lock +sleep: "asleep":true,"locked":true \| unlock: "asleep":false,"locked":false' "$OUT/results.txt" || { echo "sleep/lock does not work"; exit 1; }

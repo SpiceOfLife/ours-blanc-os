@@ -126,7 +126,7 @@ async function sync() {
         size: blob.size, folder: r.folder, source: r.source, added: local.get(r.id)?.added || Date.now() }));
     }
     // files that disappeared from Drive (or whose folder was removed) are removed here too
-    const gone = [...local.keys()].filter((id) => !remote.has(id));
+    const gone = [...local.keys()].filter((id) => !remote.has(id) && local.get(id)?.source !== "usb");
     for (const id of gone) { await tx("files", "readwrite", (s) => s.delete(id)); await tx("blobs", "readwrite", (s) => s.delete(id)); }
     await kvSet("lastSync", Date.now());
     toast(todo.length || gone.length ? `Synced: ${todo.length} downloaded, ${gone.length} removed` : "Everything is up to date");
@@ -430,3 +430,83 @@ if (back?.error) {
   else if (back.state === "pick") openFolderPicker();
   else if (back.state === "settings") openSettings();
 }
+
+// ---------------------------------------------------------------- import from USB sticks / SD cards (via the launcher's server)
+const FILES = "http://127.0.0.1:8080/cgi-bin/files";
+const isScore = (n) => /\.(pdf|png|jpe?g)$/i.test(n);
+let usbStack = [];
+async function filesApi(params) {
+  const r = await fetch(FILES + "?" + new URLSearchParams(params), { cache: "no-store" });
+  return r.json();
+}
+async function usbId(path) {   // stable id per file on a drive (re-importing replaces it)
+  const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(path));
+  return "usb:" + [...new Uint8Array(h)].slice(0, 10).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function importUsbFile(path, name, folderLabel) {
+  const r = await fetch(FILES + "?" + new URLSearchParams({ op: "get", path }), { cache: "no-store" });
+  if (!r.ok) throw new Error("read failed");
+  const blob = await r.blob();
+  const id = await usbId(path);
+  const mimeType = /\.pdf$/i.test(name) ? "application/pdf" : blob.type || "image/jpeg";
+  await tx("blobs", "readwrite", (s) => s.put(blob, id));
+  await tx("files", "readwrite", (s) => s.put({ id, name, mimeType, modifiedTime: new Date().toISOString(), size: blob.size,
+    folder: folderLabel, source: "usb", added: Date.now() }));
+}
+async function openUsb(stack) {
+  usbStack = stack || [];
+  sheet("#usbSheet");
+  const list = $("#usbList"), cr = $("#usbCrumbs");
+  list.innerHTML = `<div class="row"><div class="t"><small>Looking for drives…</small></div></div>`;
+  cr.innerHTML = ""; $("#usbAll").hidden = true;
+  const crumb = (label, i) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => openUsb(usbStack.slice(0, i)); cr.appendChild(b); };
+  crumb("Drives", 0);
+  usbStack.forEach((c, i) => { cr.append(" › "); crumb(c.name, i + 1); });
+  const row = (html, onClick) => { const r = document.createElement("div"); r.className = "row" + (onClick ? " btn" : ""); r.innerHTML = html; if (onClick) r.onclick = onClick; return r; };
+  try {
+    if (!usbStack.length) {
+      const j = await filesApi({ op: "drives" });
+      list.innerHTML = "";
+      if (!j.drives?.length) { list.appendChild(row(`<div class="t"><small>No USB stick or SD card found. Plug one in and wait a few seconds.</small></div>`)); setTimeout(() => $("#usbSheet").classList.contains("open") && !usbStack.length && openUsb([]), 3000); return; }
+      for (const d of j.drives) {
+        const r = row(`<div class="t"><b></b><small>${d.kind} · ${(d.free / 1073741824).toFixed(1)} GB free of ${(d.size / 1073741824).toFixed(1)} GB</small></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`,
+          () => openUsb([{ name: d.label, path: d.path }]));
+        r.querySelector("b").textContent = d.label; list.appendChild(r);
+      }
+      return;
+    }
+    const here = usbStack.at(-1);
+    const j = await filesApi({ op: "list", path: here.path });
+    if (!j.ok) throw new Error(j.error);
+    list.innerHTML = "";
+    const label = usbStack.map((c) => c.name).join(" / ");
+    for (const d of j.dirs.sort((a, b) => a.localeCompare(b, "ja", { numeric: true }))) {
+      const r = row(`<div class="t"><b></b><small>Folder</small></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`,
+        () => openUsb([...usbStack, { name: d, path: here.path + "/" + d }]));
+      r.querySelector("b").textContent = d; list.appendChild(r);
+    }
+    const scores = j.files.filter((f) => isScore(f.name)).sort((a, b) => a.name.localeCompare(b.name, "ja", { numeric: true }));
+    for (const f of scores) {
+      const r = row(`<div class="t"><b></b><small>${(f.size / 1048576).toFixed(1)} MB · tap to import</small></div>`, async () => {
+        r.querySelector("small").textContent = "Importing…";
+        try { await importUsbFile(here.path + "/" + f.name, f.name, "USB · " + label); r.querySelector("small").textContent = "Imported ✓"; renderLibrary(); }
+        catch { r.querySelector("small").textContent = "Could not read the file"; }
+      });
+      r.querySelector("b").textContent = f.name.replace(/\.pdf$/i, ""); list.appendChild(r);
+    }
+    if (!j.dirs.length && !scores.length) list.appendChild(row(`<div class="t"><small>No PDF scores in this folder.</small></div>`));
+    $("#usbAll").hidden = !scores.length;
+    $("#usbAll").onclick = async () => {
+      $("#usbAll").hidden = true; let n = 0;
+      for (const f of scores) {
+        toast(`Importing ${++n} of ${scores.length}…`, 60000);
+        try { await importUsbFile(here.path + "/" + f.name, f.name, "USB · " + label); } catch {}
+      }
+      toast(`Imported ${scores.length} score${scores.length === 1 ? "" : "s"}`); renderLibrary(); openUsb(usbStack);
+    };
+  } catch (e) {
+    list.innerHTML = ""; list.appendChild(row(`<div class="t"><small>Could not read the drive. Unplug it, plug it in again, and retry.</small></div>`));
+  }
+}
+$("#importUsb").onclick = () => { $("#settingsSheet").classList.remove("open"); openUsb([]); };
+$("#emptyUsb").onclick = () => openUsb([]);

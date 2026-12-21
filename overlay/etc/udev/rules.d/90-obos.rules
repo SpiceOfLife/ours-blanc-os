@@ -6,3 +6,6 @@ SUBSYSTEM=="sound", KERNEL=="pcmC*", GROUP="audio", MODE="0660"
 # Auto-mount USB sticks (audio files for MIMICOPI etc.) at /media/usb-<name>
 ACTION=="add", SUBSYSTEMS=="usb", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="OBOS", ENV{ID_FS_LABEL}!="OBOS-EFI", ENV{ID_FS_LABEL}!="obos-data", ENV{ID_FS_TYPE}=="vfat|exfat|ntfs|ntfs3", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect -o uid=1000,gid=1000,umask=022 $devnode /media/usb-%k"
 ACTION=="add", SUBSYSTEMS=="usb", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="obos-data", ENV{ID_FS_TYPE}=="ext4|btrfs|xfs", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect $devnode /media/usb-%k"
+# SD cards in a built-in reader that is not on USB (mmc)
+ACTION=="add", KERNEL=="mmcblk*", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="obos-data", ENV{ID_FS_TYPE}=="vfat|exfat|ntfs|ntfs3", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect -o uid=1000,gid=1000,umask=022 $devnode /media/usb-%k"
+ACTION=="add", KERNEL=="mmcblk*", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="obos-data", ENV{ID_FS_TYPE}=="ext4|btrfs|xfs", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=yes --collect $devnode /media/usb-%k"

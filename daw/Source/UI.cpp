@@ -1097,6 +1097,17 @@ void MainComponent::addTrackMenu()
     });
 }
 
+static juce::String driveLabel (const juce::File& mount)
+{   // the drive's label from udev (/dev/disk/by-label links), else "USB drive"
+    juce::ChildProcess p;
+    if (p.start (juce::StringArray { "findmnt", "-no", "LABEL", mount.getFullPathName() }))
+    {
+        auto l = p.readAllProcessOutput().trim();
+        if (l.isNotEmpty()) return l;
+    }
+    return mount.getFileName().startsWith ("usb-mmc") ? "SD card" : "USB drive";
+}
+
 void MainComponent::projectMenu()
 {
     juce::PopupMenu m;
@@ -1109,11 +1120,55 @@ void MainComponent::projectMenu()
     m.addSubMenu ("Open", open, open.getNumItems() > 0);
     m.addItem (2, "Save");
     m.addItem (3, juce::String::fromUTF8 ("Save as…"));
+    // USB sticks / SD cards (mounted at /media/usb-*): a copy of the song, and songs to bring in
+    juce::Array<juce::File> drives, onDrive;
+    for (auto& d : juce::File ("/media").findChildFiles (juce::File::findDirectories, false, "usb-*"))
+        if (d.getNumberOfChildFiles (juce::File::findFilesAndDirectories) > 0) drives.add (d);
+    juce::PopupMenu saveTo, openFrom;
+    for (int i = 0; i < drives.size(); ++i)
+    {
+        saveTo.addItem (200 + i, driveLabel (drives[i]));
+        juce::Array<juce::File> roots { drives[i].getChildFile ("ours-blanc").getChildFile ("Projects") };
+        auto backups = drives[i].getChildFile ("ours-blanc").findChildFiles (juce::File::findDirectories, false, "backup-*");
+        backups.sort();
+        if (! backups.isEmpty()) roots.add (backups.getLast().getChildFile ("Projects"));
+        for (auto& root : roots)
+            for (auto& p : root.findChildFiles (juce::File::findDirectories, false))
+                if (p.getChildFile ("project.json").existsAsFile() && onDrive.size() < 60)
+                {
+                    openFrom.addItem (300 + onDrive.size(), p.getFileName() + "  (" + driveLabel (drives[i]) + ")");
+                    onDrive.add (p);
+                }
+    }
+    m.addSubMenu ("Save a copy to USB / SD", saveTo, ! drives.isEmpty());
+    m.addSubMenu ("Open from USB / SD", openFrom, ! onDrive.isEmpty());
     m.addSeparator();
     m.addItem (4, juce::String::fromUTF8 ("Audio & MIDI settings…"));
-    m.showMenuAsync (juce::PopupMenu::Options(), [this, dirs] (int r)
+    m.showMenuAsync (juce::PopupMenu::Options(), [this, dirs, drives, onDrive] (int r)
     {
         juce::String err;
+        if (r >= 200 && r < 200 + drives.size())
+        {
+            if (! engine.save (err)) { alert ("Not saved", err); return; }
+            auto dest = drives[r - 200].getChildFile ("ours-blanc").getChildFile ("Projects").getChildFile (engine.projectFolder.getFileName());
+            dest.deleteRecursively();
+            const bool ok = dest.getParentDirectory().createDirectory() && engine.projectFolder.copyDirectoryTo (dest);
+            alert (ok ? "Copied" : "Not copied",
+                   ok ? "\"" + engine.projectName + "\" is on " + driveLabel (drives[r - 200]) + " in ours-blanc/Projects."
+                      : "The drive may be full or read-only.");
+            return;
+        }
+        if (r >= 300 && r < 300 + onDrive.size())
+        {
+            const auto src = onDrive[r - 300];
+            auto dest = Engine::projectsRoot().getChildFile (src.getFileName());
+            for (int i = 2; dest.exists(); ++i) dest = Engine::projectsRoot().getChildFile (src.getFileName() + " (" + juce::String (i) + ")");
+            if (! src.copyDirectoryTo (dest)) { alert ("Not opened", "Could not read the song from the drive."); return; }
+            closeClip();
+            if (! engine.load (dest, err)) alert ("Not opened", err);
+            mixer->rebuild(); refresh();
+            return;
+        }
         if (r == 1) { closeClip(); engine.newProject(); mixer->rebuild(); }
         else if (r == 2) { if (! engine.save (err)) alert ("Not saved", err); }
         else if (r == 3)

@@ -1,0 +1,99 @@
+#!/bin/sh
+# USB sticks and SD cards (mounted by udev at /media/usb-*):
+#   files?op=drives                      -> {"drives":[{"id","label","path","size","free"}]}
+#   files?op=list&path=/media/usb-sdb1/x -> {"path","dirs":[...],"files":[{"name","size"}]}
+#   files?op=get&path=/media/.../a.pdf   -> the file itself
+#   files?op=backup&drive=/media/usb-..  -> copies ~/Projects and settings to <drive>/ours-blanc/<date>/
+#   files?op=restore&path=<backup dir>   -> copies the projects back (existing ones are kept as "<name> (2)")
+#   files?op=eject&drive=/media/usb-..
+# Scores (port 8090) and the launcher (8080) both call it.
+. /opt/obos/lib/cgi.sh
+op=$(param op)
+cors() { printf 'Access-Control-Allow-Origin: *\r\n'; }
+fail() { cors; json_headers; printf '{"ok":false,"error":%s}\n' "$(jstr "$1")"; exit 0; }
+# Only paths inside a mounted removable drive, no "..".
+safe() {
+  case $1 in /media/usb-*) ;; *) return 1 ;; esac
+  case $1 in *..*) return 1 ;; esac
+  return 0
+}
+label_of() {   # mount point -> the drive's label (or its size)
+  local src; src=$(findmnt -no SOURCE "$1" 2>/dev/null)
+  local l; l=$(lsblk -no LABEL "$src" 2>/dev/null | head -1)
+  [ -n "$l" ] && { printf '%s' "$l"; return; }
+  printf 'USB drive'
+}
+
+case $op in
+  drives)
+    cors; json_headers
+    out=""
+    for m in /media/usb-*; do
+      [ -d "$m" ] || continue
+      mountpoint -q "$m" || ls "$m" >/dev/null 2>&1   # (wakes the automount)
+      mountpoint -q "$m" || continue
+      set -- $(df -kP "$m" | awk 'NR==2 {print $2, $4}')
+      src=$(findmnt -no SOURCE "$m"); kind=USB; case $src in /dev/mmcblk*) kind=SD ;; esac
+      [ "$kind" = USB ] && lsblk -no MODEL "/dev/$(lsblk -no PKNAME "$src" 2>/dev/null)" 2>/dev/null | grep -qiE 'sd|card|reader' && kind=SD
+      out="$out${out:+,}{\"id\":$(jstr "${m#/media/}"),\"label\":$(jstr "$(label_of "$m")"),\"kind\":\"$kind\",\"path\":$(jstr "$m"),\"size\":$(( ${1:-0} * 1024 )),\"free\":$(( ${2:-0} * 1024 ))}"
+    done
+    printf '{"ok":true,"drives":[%s]}\n' "$out" ;;
+
+  list)
+    p=$(param path); safe "$p" && [ -d "$p" ] || fail "Not found"
+    cors; json_headers
+    dirs=""; files=""
+    for e in "$p"/*; do
+      [ -e "$e" ] || continue
+      n=${e##*/}; case $n in .*|System\ Volume\ Information|\$RECYCLE.BIN) continue ;; esac
+      if [ -d "$e" ]; then dirs="$dirs${dirs:+,}$(jstr "$n")"
+      else files="$files${files:+,}{\"name\":$(jstr "$n"),\"size\":$(stat -c %s "$e" 2>/dev/null || echo 0)}"; fi
+    done
+    printf '{"ok":true,"path":%s,"dirs":[%s],"files":[%s]}\n' "$(jstr "$p")" "$dirs" "$files" ;;
+
+  get)
+    p=$(param path); safe "$p" && [ -f "$p" ] || fail "Not found"
+    case $(printf '%s' "$p" | tr 'A-Z' 'a-z') in
+      *.pdf) ct=application/pdf ;; *.png) ct=image/png ;; *.jpg|*.jpeg) ct=image/jpeg ;;
+      *.wav) ct=audio/wav ;; *.mp3) ct=audio/mpeg ;; *.musicxml|*.xml) ct=application/xml ;; *) ct=application/octet-stream ;;
+    esac
+    cors
+    printf 'Content-Type: %s\r\nContent-Length: %s\r\nCache-Control: no-store\r\n\r\n' "$ct" "$(stat -c %s "$p")"
+    cat "$p" ;;
+
+  backup)
+    d=$(param drive); safe "$d" && mountpoint -q "$d" || fail "The drive is not connected"
+    dest="$d/ours-blanc/backup-$(date +%Y%m%d-%H%M)"
+    mkdir -p "$dest" || fail "The drive is read-only or full"
+    n=0
+    if [ -d "$HOME/Projects" ]; then cp -r "$HOME/Projects" "$dest/" 2>/dev/null || fail "Could not copy (is the drive full?)"; n=$(ls "$HOME/Projects" | wc -l); fi
+    mkdir -p "$dest/settings" && cp "$CONF" "$dest/settings/" 2>/dev/null
+    sync
+    cors; json_headers; printf '{"ok":true,"path":%s,"projects":%s}\n' "$(jstr "$dest")" "$n" ;;
+
+  backups)
+    d=$(param drive); safe "$d" || fail "Not found"
+    cors; json_headers
+    out=""
+    for b in "$d"/ours-blanc/backup-*; do [ -d "$b" ] && out="$out${out:+,}{\"path\":$(jstr "$b"),\"name\":$(jstr "${b##*/}"),\"projects\":$(ls "$b/Projects" 2>/dev/null | wc -l)}"; done
+    printf '{"ok":true,"backups":[%s]}\n' "$out" ;;
+
+  restore)
+    b=$(param path); safe "$b" && [ -d "$b/Projects" ] || fail "No projects in this backup"
+    mkdir -p "$HOME/Projects"; n=0
+    for pr in "$b"/Projects/*; do
+      [ -d "$pr" ] || continue
+      name=${pr##*/}; t="$HOME/Projects/$name"; i=2
+      while [ -e "$t" ]; do t="$HOME/Projects/$name ($i)"; i=$((i + 1)); done
+      cp -r "$pr" "$t" && n=$((n + 1))
+    done
+    cors; json_headers; printf '{"ok":true,"projects":%s}\n' "$n" ;;
+
+  eject)
+    d=$(param drive); safe "$d" || fail "Not found"
+    sync
+    systemd-mount --umount "$d" >/dev/null 2>&1 || umount "$d" 2>/dev/null || fail "The drive is in use — close what uses it and try again"
+    cors; json_headers; echo '{"ok":true}' ;;
+
+  *) fail "unknown op" ;;
+esac
